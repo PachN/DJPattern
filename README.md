@@ -76,7 +76,7 @@ Switch the language at the top right (**DE / EN**). The choice is saved.
 | Area | What it shows |
 |---|---|
 | **Top bar** | Open/reload the folder, statistics (tracks, plays, sessions, load time), language switch |
-| **Left: track list** | All tracks with BPM, key (Camelot) and play count. Sortable by most played, name, last played, BPM, key, genre, year, rating, length or recently added |
+| **Left: track list** | All tracks with BPM, key (Camelot) and play count. Sortable by most played, name, last played, BPM, key, genre, year, rating, length or recently added. Click a column header (Title, BPM, Key, ×) to sort by it and click it again to reverse; the ↑/↓ button next to the sort menu also flips the order. Tracks without a value (e.g. no BPM) always stay at the end |
 | **Right, top: selected track** | Title, play statistics and info chips (BPM, key, genre, year, length, album, label, rating, bitrate). The chips double as [quick filters](#quick-filters) |
 | **Right, bottom: tree** | Two tabs, **Played after** and **Played before** |
 

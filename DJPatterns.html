@@ -64,7 +64,7 @@
   #crumbs { display: flex; gap: 4px; align-items: center; overflow: hidden; }
   #crumbs a { color: var(--acc); cursor: pointer; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
   .r .bp, .r .ky { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; font-size: 12px; }
-  .r .bp { width: 46px; } .r .ky { width: 34px; }
+  .r .bp { width: 50px; } .r .ky { width: 40px; }
   .ky.h2 { color: #3ccf91; } .ky.h1 { color: #a6e07a; } .ky.h0 { color: #ff6b6b; }
   #rootInfo { max-height: 48vh; overflow: auto; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -93,6 +93,12 @@
   .tab span:not(.lbl) { color: var(--muted); font-size: 12px; margin-left: 4px; }
   .tab.on { background: var(--sel); color: var(--text); }
   .tab.f.on { box-shadow: inset 0 2px 0 var(--fwd); } .tab.b.on { box-shadow: inset 0 2px 0 var(--bwd); }
+  #songHead { padding-left: 8px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); background: var(--panel); }
+  #songHead:hover { background: var(--panel); }
+  #songHead [data-sort] { cursor: pointer; user-select: none; }
+  #songHead [data-sort]:hover, #songHead .on { color: var(--text); }
+  #songHead i { font-style: normal; color: var(--acc); }
+  #songHead .bp, #songHead .ky, #songHead .ct { white-space: nowrap; }
   #tip { position: fixed; pointer-events: none; background: #0d0f12; border: 1px solid var(--line); padding: 6px 8px; border-radius: 5px; max-width: 560px; font-size: 12px; display: none; z-index: 20; white-space: pre-wrap; }
 </style>
 </head>
@@ -125,10 +131,17 @@
         <option value="len" data-t="Länge"></option>
         <option value="added" data-t="Neu hinzugefügt"></option>
       </select>
+      <button id="sortDir" style="padding:4px 8px">↓</button>
     </div>
     <div class="tools" style="padding-top:0;border-bottom:1px solid var(--line)">
       <label><input id="onlyPlayed" type="checkbox" checked> <span data-t="nur gespielte Titel"></span></label>
       <span class="hint" id="songCount" style="margin-left:auto"></span>
+    </div>
+    <div id="songHead" class="r">
+      <span class="nm" data-sort="name"><span data-t="Titel"></span><i></i></span>
+      <span class="bp" data-sort="bpm">BPM<i></i></span>
+      <span class="ky" data-sort="key"><span data-t="Key"></span><i></i></span>
+      <span class="ct" data-sort="plays">×<i></i></span>
     </div>
     <div id="songs" class="vlist" tabindex="0"><div class="spacer"></div><div class="rows"></div></div>
   </section>
@@ -208,7 +221,7 @@ const EN = {
   "Texter": "Lyricist", "Dirigent": "Conductor", "Original-Interpret": "Original artist", "Label / Verlag": "Label / publisher", "Stimmung": "Mood", "Sprache": "Language",
   "Medium": "Media type", "Compilation": "Compilation", "ISRC": "ISRC", "Copyright": "Copyright", "Kodiert von": "Encoded by", "Encoder-Software": "Encoder software",
   "Kommentar": "Comment", "Liedtext": "Lyrics", "Benutzerfeld 1": "User field 1", "Benutzerfeld 2": "User field 2", "vorhanden": "present", "Analyse": "analysis",
-  "Hinweis": "Note", "Aktive Filter:": "Active filters:", "Filter entfernen": "Remove filter", "Alle Filter löschen": "Clear all filters",
+  "Hinweis": "Note", "Key": "Key", "Absteigend (klicken zum Umkehren)": "Descending (click to reverse)", "Aufsteigend (klicken zum Umkehren)": "Ascending (click to reverse)", "Aktive Filter:": "Active filters:", "Filter entfernen": "Remove filter", "Alle Filter löschen": "Clear all filters",
   "Als Filter verwenden: {0}": "Use as filter: {0}", "BPM {0}–{1}": "BPM {0}–{1}", "Tonart passend zu {0}": "Key compatible with {0}", "{0}er": "{0}s", "{0} von {1}": "{0} of {1}", "Quelle": "Source", "nur History-Datei, Titel fehlt in database.xml": "history file only, track missing from database.xml",
   "Weitere Tags": "Other tags", "VirtualDJ-Infos": "VirtualDJ info", "VirtualDJ-Analyse": "VirtualDJ analysis", "Aus der History-Datei (nicht in database.xml)": "From the history file (not in database.xml)",
   "Cue": "Cue", "Automix": "Automix", "Remix-Punkt": "Remix point", "Beatgrid-Anker": "Beatgrid anchor", "Loop": "Loop", "Aktion": "Action",
@@ -726,16 +739,22 @@ function refreshSongs(keepSel) {
     if (qf.length) { let ok = true; for (const fn of qf) if (!fn(s)) { ok = false; break; } if (!ok) continue; }
     arr.push(s);
   }
-  if (sort === "plays") arr.sort((a, b) => plays(b) - plays(a) || (D.lc[a] < D.lc[b] ? -1 : 1));
-  else if (sort === "recent") arr.sort((a, b) => D.lastSess[b] - D.lastSess[a] || plays(b) - plays(a));
-  else if (sort === "name") arr.sort(byName);
-  else {
-    const M = D.meta, camN = s => { const c = camOf(s); return c ? parseInt(c) * 2 + (c.endsWith("B") ? 1 : 0) : 99; };
-    const key = { bpm: s => M[s].bpm || 1e9, key: camN, genre: s => (M[s].genre || "\uffff").toLowerCase(), year: s => -(parseInt(M[s].year) || -1e9),
-      stars: s => -M[s].stars, len: s => M[s].len, added: s => -M[s].firstSeen }[sort];
-    const kv = new Map(arr.map(s => [s, key(s)]));
-    arr.sort((a, b) => { const x = kv.get(a), y = kv.get(b); return x < y ? -1 : x > y ? 1 : byName(a, b); });
-  }
+  // Jede Sortierung hat eine natürliche Richtung (z. B. meist gespielt zuerst); sortRev kehrt sie um.
+  // Titel ohne Wert (z. B. keine BPM) stehen immer am Ende.
+  const M = D.meta;
+  const SORTKEY = {
+    plays: s => -plays(s), recent: s => (D.lastSess[s] >= 0 ? -D.lastSess[s] : null), name: s => D.lc[s],
+    bpm: s => M[s].bpm || null, key: s => { const c = camOf(s); return c ? parseInt(c) * 2 + (c.endsWith("B") ? 1 : 0) : null; },
+    genre: s => (M[s].genre ? M[s].genre.toLowerCase() : null), year: s => (parseInt(M[s].year) ? -parseInt(M[s].year) : null),
+    stars: s => (M[s].stars ? -M[s].stars : null), len: s => M[s].len || null, added: s => (M[s].firstSeen ? -M[s].firstSeen : null),
+  };
+  const kf = SORTKEY[sort] || SORTKEY.plays, have = [], miss = [], kv = new Map();
+  for (const x of arr) { const v = kf(x); if (v === null) miss.push(x); else { kv.set(x, v); have.push(x); } }
+  const dir = sortRev ? -1 : 1;
+  have.sort((a, b) => { const x = kv.get(a), y = kv.get(b); return (x < y ? -1 : x > y ? 1 : 0) * dir || byName(a, b); });
+  miss.sort(byName);
+  arr.length = 0; for (const x of have) arr.push(x); for (const x of miss) arr.push(x);
+  renderSortUI();
   songIdx = Int32Array.from(arr);
   songList.sel = keepSel && rootSong >= 0 ? songIdx.indexOf(rootSong) : -1;
   $("songs").scrollTop = 0;
@@ -745,7 +764,26 @@ function refreshSongs(keepSel) {
 let qTimer = 0;
 $("q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(refreshSongs, 120); });
 $("onlyPlayed").addEventListener("change", refreshSongs);
-$("sort").addEventListener("change", refreshSongs);
+let sortRev = false;
+$("sort").addEventListener("change", () => { sortRev = false; refreshSongs(); });
+$("sortDir").onclick = () => { sortRev = !sortRev; refreshSongs(); };
+// Spaltenköpfe: Klick sortiert nach der Spalte, erneuter Klick dreht die Reihenfolge um
+for (const h of document.querySelectorAll("#songHead [data-sort]")) h.onclick = () => {
+  if ($("sort").value === h.dataset.sort) sortRev = !sortRev; else { $("sort").value = h.dataset.sort; sortRev = false; }
+  refreshSongs();
+};
+function renderSortUI() {
+  const v = $("sort").value;
+  const natDesc = !["name", "bpm", "key", "genre", "len"].includes(v); // natürliche Richtung absteigend?
+  const desc = natDesc !== sortRev;
+  $("sortDir").textContent = desc ? "↓" : "↑";
+  $("sortDir").title = T(desc ? "Absteigend (klicken zum Umkehren)" : "Aufsteigend (klicken zum Umkehren)");
+  for (const h of document.querySelectorAll("#songHead [data-sort]")) {
+    const on = h.dataset.sort === v;
+    h.classList.toggle("on", on);
+    h.querySelector("i").textContent = on ? (desc ? " ↓" : " ↑") : "";
+  }
+}
 
 // ------------------------------------------------------------- Baum
 // Zeile: {kind:'grp'|'song'|'more', song, depth, dir, ends, count, parentCount, open, anc(Set-Kette), rest}
@@ -1135,6 +1173,7 @@ function applyLang() {
   renderStats();
   renderFilterBar();
   renderTabCounts();
+  renderSortUI();
   if (D.n) $("songCount").textContent = T("{0} Titel", N(songIdx.length));
   renderIntro();
   songList.render(); tree.render();
