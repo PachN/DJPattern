@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>DJPatterns – Track-Abfolgen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #14161a; --panel: #1b1e24; --line: #2a2e37; --text: #e4e6eb; --muted: #8b93a1;
+    --acc: #4fb3ff; --fwd: #3ccf91; --bwd: #ff9f43; --sel: #2b3a52; --hover: #222731;
+    --row: 24px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.35 "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; letter-spacing: .3px; }
+  header h1 span { color: var(--acc); }
+  button, select, input[type=text], input[type=number] {
+    background: #252a33; color: var(--text); border: 1px solid #353b47; border-radius: 5px; padding: 4px 9px; font: inherit;
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--acc); }
+  button.primary { background: #1d5f91; border-color: #2a7bbb; }
+  button:disabled { opacity: .4; cursor: default; }
+  .stats { color: var(--muted); margin-left: auto; white-space: nowrap; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #left { width: 380px; min-width: 240px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel); }
+  #left .tools { padding: 8px; display: flex; gap: 6px; border-bottom: 1px solid var(--line); }
+  #left .tools input { flex: 1; min-width: 0; }
+  #right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #right .tools { padding: 8px 12px; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #rootInfo { padding: 8px 12px; border-bottom: 1px solid var(--line); min-height: 52px; }
+  #rootInfo .t { font-size: 15px; font-weight: 600; }
+  #rootInfo .m { color: var(--muted); margin-top: 2px; }
+  label { color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+  .vlist { flex: 1; overflow: auto; position: relative; outline: none; }
+  .vlist .spacer { width: 1px; }
+  .vlist .rows { position: absolute; left: 0; right: 0; top: 0; }
+  .r { height: var(--row); display: flex; align-items: center; white-space: nowrap; padding-right: 10px; cursor: default; position: relative; }
+  .r:hover { background: var(--hover); }
+  .r.sel { background: var(--sel); }
+  .r .tw { width: 18px; flex: none; text-align: center; color: var(--muted); cursor: pointer; user-select: none; }
+  .r .nm { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .r .ct { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 8px; text-align: right; min-width: 92px; }
+  .r .bar { flex: none; width: 70px; height: 6px; background: #262b34; border-radius: 3px; margin-left: 8px; overflow: hidden; }
+  .r .bar i { display: block; height: 100%; }
+  .r.f .bar i { background: var(--fwd); }
+  .r.b .bar i { background: var(--bwd); }
+  .r .dir { flex: none; width: 16px; text-align: center; font-size: 11px; }
+  .r.f .dir { color: var(--fwd); } .r.b .dir { color: var(--bwd); }
+  .r.grp .nm { font-weight: 600; }
+  .r.cyc .nm { color: #c9a7ff; }
+  .r.more .nm { color: var(--acc); cursor: pointer; }
+  .guide { position: absolute; top: 0; bottom: 0; border-left: 1px dotted #39404d; }
+  #songs .r { padding-left: 8px; }
+  #songs .r .ct { min-width: 50px; }
+  .empty { padding: 30px; color: var(--muted); max-width: 640px; line-height: 1.6; }
+  .empty b { color: var(--text); }
+  #busy { position: fixed; inset: 0; background: rgba(10,12,15,.7); display: none; align-items: center; justify-content: center; font-size: 15px; z-index: 10; }
+  #busy.on { display: flex; }
+  .hint { color: var(--muted); font-size: 12px; }
+  kbd { background: #2a2f3a; border-radius: 3px; padding: 0 4px; font: 11px monospace; }
+  #crumbs { display: flex; gap: 4px; align-items: center; overflow: hidden; }
+  #crumbs a { color: var(--acc); cursor: pointer; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .r .bp, .r .ky { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; font-size: 12px; }
+  .r .bp { width: 46px; } .r .ky { width: 34px; }
+  .ky.h2 { color: #3ccf91; } .ky.h1 { color: #a6e07a; } .ky.h0 { color: #ff6b6b; }
+  #rootInfo { max-height: 48vh; overflow: auto; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip { background: #252a33; border: 1px solid #353b47; border-radius: 10px; padding: 1px 8px; font-size: 12px; }
+  .chip b { color: var(--muted); font-weight: 400; margin-right: 4px; }
+  .chip.fl { cursor: pointer; user-select: none; }
+  .chip.fl:hover { border-color: var(--acc); }
+  .chip.on { background: #1d5f91; border-color: #4fb3ff; }
+  .chip.on b { color: #cfe8ff; }
+  #filterBar { display: none; align-items: center; gap: 6px; padding: 6px 12px; background: #182230; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #filterBar.on { display: flex; }
+  #filterBar .chip { background: #1d5f91; border-color: #4fb3ff; cursor: pointer; }
+  #filterBar .chip:hover { background: #7a2e2e; border-color: #ff6b6b; }
+  #filterBar .lbl { color: var(--muted); }
+  .det { margin-top: 8px; }
+  .det summary { cursor: pointer; color: var(--acc); user-select: none; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 18px; margin-top: 8px; }
+  .grid h4 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 12px; color: var(--acc); text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  .kv { display: flex; gap: 8px; font-size: 12px; min-width: 0; }
+  .kv .k { color: var(--muted); width: 150px; flex: none; }
+  .kv .k i { font-style: normal; font-family: monospace; font-size: 10px; color: #5d6574; margin-right: 4px; }
+  .kv .v { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .kv.none .v { color: #4a515e; }
+  #tabs { display: flex; gap: 4px; padding: 6px 12px 0; border-bottom: 1px solid var(--line); }
+  .tab { border-radius: 6px 6px 0 0; border-bottom: none; padding: 6px 16px; background: transparent; color: var(--muted); }
+  .tab span:not(.lbl) { color: var(--muted); font-size: 12px; margin-left: 4px; }
+  .tab.on { background: var(--sel); color: var(--text); }
+  .tab.f.on { box-shadow: inset 0 2px 0 var(--fwd); } .tab.b.on { box-shadow: inset 0 2px 0 var(--bwd); }
+  #tip { position: fixed; pointer-events: none; background: #0d0f12; border: 1px solid var(--line); padding: 6px 8px; border-radius: 5px; max-width: 560px; font-size: 12px; display: none; z-index: 20; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DJ<span>Patterns</span></h1>
+  <button id="btnOpen" class="primary" data-t="VirtualDJ-Ordner öffnen…" data-tt="VirtualDJ-Ordner wählen (enthält database.xml und History)"></button>
+  <button id="btnReload" disabled data-t="Neu einlesen" data-tt="Zuletzt geöffneten Ordner neu einlesen"></button>
+  <input id="dirInput" type="file" webkitdirectory multiple hidden>
+  <span class="stats" id="stats"></span>
+  <select id="lang" title="Sprache / Language" style="margin-left:6px">
+    <option value="de">DE</option>
+    <option value="en">EN</option>
+  </select>
+</header>
+<div id="filterBar"></div>
+<main>
+  <section id="left">
+    <div class="tools">
+      <input id="q" type="text" data-ph="Suchen…  z. B. house bpm:120-128 key:8A  (Strg+F)" data-tt="SEARCH_HELP" autocomplete="off">
+      <select id="sort" data-tt="Sortierung">
+        <option value="plays" data-t="Meist gespielt"></option>
+        <option value="name" data-t="Name"></option>
+        <option value="recent" data-t="Zuletzt gespielt"></option>
+        <option value="bpm" data-t="BPM"></option>
+        <option value="key" data-t="Tonart (Camelot)"></option>
+        <option value="genre" data-t="Genre"></option>
+        <option value="year" data-t="Jahr"></option>
+        <option value="stars" data-t="Bewertung"></option>
+        <option value="len" data-t="Länge"></option>
+        <option value="added" data-t="Neu hinzugefügt"></option>
+      </select>
+    </div>
+    <div class="tools" style="padding-top:0;border-bottom:1px solid var(--line)">
+      <label><input id="onlyPlayed" type="checkbox" checked> <span data-t="nur gespielte Titel"></span></label>
+      <span class="hint" id="songCount" style="margin-left:auto"></span>
+    </div>
+    <div id="songs" class="vlist" tabindex="0"><div class="spacer"></div><div class="rows"></div></div>
+  </section>
+  <section id="right">
+    <div class="tools">
+      <button id="btnBack" disabled data-tt="Vorherige Wurzel (Alt+←)">◀</button>
+      <div id="crumbs"></div>
+      <span style="flex:1"></span>
+      <label data-tt="MODE_HELP">
+        <span data-t="Modus"></span>
+        <select id="mode">
+          <option value="seq" data-t="Exakte Abfolge"></option>
+          <option value="gen" data-t="Allgemein (je Titel)"></option>
+        </select>
+      </label>
+      <label data-tt="Übergänge seltener als dieser Wert ausblenden">min. ×<input id="minCount" type="number" min="1" value="1" style="width:60px"></label>
+      <button id="btnCollapse" data-t="Einklappen" data-tt="Alles einklappen"></button>
+    </div>
+    <div id="rootInfo"></div>
+    <div id="tabs">
+      <button class="tab f on" data-dir="1">▶ <span class="lbl" data-t="Danach gespielt"></span> <span id="cntF"></span></button>
+      <button class="tab b" data-dir="-1">◀ <span class="lbl" data-t="Davor gespielt"></span> <span id="cntB"></span></button>
+      <span class="hint" style="margin-left:auto;align-self:center" data-h="TAB_HINT"></span>
+    </div>
+    <div id="tree" class="vlist" tabindex="0"><div class="spacer"></div><div class="rows"></div></div>
+  </section>
+</main>
+<div id="busy"><span id="busyMsg"></span></div>
+<div id="tip"></div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------- Sprache
+// Texte stehen im Code auf Deutsch; EN enthält die Übersetzungen (Schlüssel = deutscher Text).
+const EN = {
+  "VirtualDJ-Ordner öffnen…": "Open VirtualDJ folder…",
+  "VirtualDJ-Ordner wählen (enthält database.xml und History)": "Choose the VirtualDJ folder (contains database.xml and History)",
+  "Neu einlesen": "Reload", "Zuletzt geöffneten Ordner neu einlesen": "Reload the last opened folder", "Zuletzt geöffneten Ordner einlesen": "Load the last opened folder",
+  "Neu einlesen: {0}": "Reload: {0}", "„{0}“ laden": "Load “{0}”",
+  "Kein Ordner geladen": "No folder loaded",
+  "Suchen…  z. B. house bpm:120-128 key:8A  (Strg+F)": "Search…  e.g. house bpm:120-128 key:8A  (Ctrl+F)",
+  "SEARCH_HELP": "Free text searches all tags, comment and path.\nFields: genre: album: artist: title: label: remix: comment:\nbpm:120-128  year:1990-1999  stars:>=4  plays:>10  len:<5 (minutes)\nkey:8A or key:Am (key)  ·  harm:8A (harmonically compatible)",
+  "SEARCH_HELP@de": "Freitext durchsucht alle Tags, Kommentar und Pfad.\nFelder: genre: album: artist: title: label: remix: comment:\nbpm:120-128  year:1990-1999  stars:>=4  plays:>10  len:<5 (Minuten)\nkey:8A oder key:Am (Tonart)  ·  harm:8A (harmonisch passend)",
+  "Sortierung": "Sort order", "Meist gespielt": "Most played", "Name": "Name", "Zuletzt gespielt": "Last played", "BPM": "BPM", "Tonart (Camelot)": "Key (Camelot)",
+  "Genre": "Genre", "Jahr": "Year", "Bewertung": "Rating", "Länge": "Length", "Neu hinzugefügt": "Recently added", "nur gespielte Titel": "played tracks only",
+  "Vorherige Wurzel (Alt+←)": "Previous root (Alt+←)", "Modus": "Mode", "Exakte Abfolge": "Exact sequence", "Allgemein (je Titel)": "General (per track)",
+  "MODE_HELP": "Exact sequence: children show what followed exactly this chain of tracks.\nGeneral: children show what generally followed this track (regardless of how you got there).",
+  "MODE_HELP@de": "Exakte Abfolge: Kinder zeigen, was nach genau dieser Kette von Titeln kam.\nAllgemein: Kinder zeigen, was generell nach diesem Titel kam (unabhängig vom Weg dorthin).",
+  "Übergänge seltener als dieser Wert ausblenden": "Hide transitions rarer than this", "Einklappen": "Collapse", "Alles einklappen": "Collapse all",
+  "Danach gespielt": "Played after", "Davor gespielt": "Played before",
+  "TAB_HINT": "Switch: <kbd>Tab</kbd> in tree", "TAB_HINT@de": "Wechseln: <kbd>Tab</kbd> im Baum",
+  "INTRO": "Pick a track on the left. You will see <b>which tracks were played before and after it</b>, and how often.<br><span class=\"hint\">Keys: <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>→</kbd> expand · <kbd>←</kbd> collapse · <kbd>Enter</kbd>/double-click = new root · <kbd>Alt</kbd>+<kbd>←</kbd> back · <kbd>Tab</kbd> switch tab</span>",
+  "INTRO@de": "Wähle links einen Titel aus. Dann siehst du, <b>welche Titel davor und danach</b> gespielt wurden und wie oft.<br><span class=\"hint\">Tasten: <kbd>↑</kbd><kbd>↓</kbd> bewegen · <kbd>→</kbd> aufklappen · <kbd>←</kbd> zuklappen · <kbd>Enter</kbd>/Doppelklick = neue Wurzel · <kbd>Alt</kbd>+<kbd>←</kbd> zurück · <kbd>Tab</kbd> Tab wechseln</span>",
+  "NOHIST": "<b>No played tracks found in the History folder yet.</b> VirtualDJ only adds a track to the history after about 45 s of playback. Until then the track list only shows the database (untick “played tracks only”).",
+  "NOHIST@de": "<b>Im History-Ordner wurden noch keine gespielten Titel gefunden.</b> VirtualDJ trägt einen Titel erst nach ca. 45 s Spielzeit in die History ein. Die Titelliste zeigt bis dahin nur die Datenbank (Häkchen „nur gespielte Titel“ entfernen).",
+  "{0} Titel": "{0} tracks", "{0} Übergänge": "{0} transitions", "… {0} weitere Titel anzeigen": "… show {0} more tracks",
+  "{0} Titel · {1} Plays · {2} Sessions": "{0} tracks · {1} plays · {2} sessions", " · {0} Nicht-Mediendateien ausgeblendet": " · {0} non-media files hidden",
+  " · gelesen {0} ms, analysiert {1} ms": " · read {0} ms, analysed {1} ms",
+  "{0}× gespielt in {1} Sessions": "played {0}× in {1} sessions", " · zuletzt {0}": " · last {0}", " · PlayCount laut Datenbank: {0}": " · PlayCount in database: {0}",
+  " · nicht in database.xml": " · not in database.xml", "Tonart": "Key", "Album": "Album", "Label": "Label", "Bitrate": "Bitrate",
+  "Alle Tags & Infos (ID3-Standard + VirtualDJ)": "All tags & info (ID3 standard + VirtualDJ)", "ID3-Tags (MP3-Standard)": "ID3 tags (MP3 standard)",
+  "Cue-Punkte & Marker ({0})": "Cue points & markers ({0})", "Marker": "Marker",
+  "gleiche Tonart wie der Nachbartitel": "same key as the neighbouring track", "harmonisch passend zum Nachbartitel": "harmonically compatible with the neighbouring track",
+  "nicht harmonisch zum Nachbartitel": "not harmonically compatible with the neighbouring track",
+  "Gesamt gespielt: {0}×": "Total plays: {0}×", "Abfolge": "Sequence", "Übergang": "Transition",
+  "Lade…": "Loading…", "Lese Dateien…": "Reading files…", "Analysiere…": "Analysing…", "Suche Dateien…": "Searching files…", "Fehler: {0}": "Error: {0}",
+  "NOFILES": "Neither database.xml nor History/*.m3u found. Please choose the VirtualDJ folder (e.g. %LOCALAPPDATA%\\VirtualDJ or Documents\\VirtualDJ).",
+  "NOFILES@de": "Weder database.xml noch History/*.m3u gefunden. Bitte den VirtualDJ-Ordner wählen (z. B. %LOCALAPPDATA%\\VirtualDJ oder Dokumente\\VirtualDJ).",
+  // Feldnamen
+  "Datei": "File", "Dateigröße": "File size", "Flags (Song)": "Flags (song)", "Interpret": "Artist", "Titel": "Title", "Remix / Version": "Remix / version",
+  "Komponist": "Composer", "Remixer": "Remixer", "Track-Nr.": "Track no.", "Gruppierung": "Grouping", "Tonart (Tag)": "Key (tag)", "BPM (Tag)": "BPM (tag)",
+  "User 1": "User 1", "User 2": "User 2", "Flags (Tags)": "Flags (tags)", "Datei geändert": "File modified", "Hinzugefügt": "Added", "Erstmals gespielt": "First played",
+  "Wiedergaben (Datenbank)": "Play count (database)", "Cover": "Cover", "Gain": "Gain", "Farbe": "Colour", "Farbe (User)": "Colour (user)", "Tag-Prüfung": "Tag check",
+  "BPM (Analyse)": "BPM (analysis)", "Alternative BPM": "Alternative BPM", "Tonart (Analyse)": "Key (analysis)", "Lautstärke-Korrektur": "Volume correction",
+  "Beat-Phase": "Beat phase", "Audio-Signatur": "Audio signature", "Beatgrid": "Beatgrid", "Festes Beatgrid": "Rigid beatgrid", "Scan-Version": "Scan version", "Flags (Scan)": "Flags (scan)",
+  "Album-Interpret": "Album artist", "Untertitel / Version (Remix)": "Subtitle / version (remix)", "Original-Jahr": "Original year", "Disc-Nr.": "Disc no.",
+  "Texter": "Lyricist", "Dirigent": "Conductor", "Original-Interpret": "Original artist", "Label / Verlag": "Label / publisher", "Stimmung": "Mood", "Sprache": "Language",
+  "Medium": "Media type", "Compilation": "Compilation", "ISRC": "ISRC", "Copyright": "Copyright", "Kodiert von": "Encoded by", "Encoder-Software": "Encoder software",
+  "Kommentar": "Comment", "Liedtext": "Lyrics", "Benutzerfeld 1": "User field 1", "Benutzerfeld 2": "User field 2", "vorhanden": "present", "Analyse": "analysis",
+  "Hinweis": "Note", "Aktive Filter:": "Active filters:", "Filter entfernen": "Remove filter", "Alle Filter löschen": "Clear all filters",
+  "Als Filter verwenden: {0}": "Use as filter: {0}", "BPM {0}–{1}": "BPM {0}–{1}", "Tonart passend zu {0}": "Key compatible with {0}", "{0}er": "{0}s", "{0} von {1}": "{0} of {1}", "Quelle": "Source", "nur History-Datei, Titel fehlt in database.xml": "history file only, track missing from database.xml",
+  "Weitere Tags": "Other tags", "VirtualDJ-Infos": "VirtualDJ info", "VirtualDJ-Analyse": "VirtualDJ analysis", "Aus der History-Datei (nicht in database.xml)": "From the history file (not in database.xml)",
+  "Cue": "Cue", "Automix": "Automix", "Remix-Punkt": "Remix point", "Beatgrid-Anker": "Beatgrid anchor", "Loop": "Loop", "Aktion": "Action",
+  "Start": "Start", "Ende": "End", "Fade-Beginn": "Fade start", "Fade-Ende": "Fade end", "Cut-Start": "Cut start", "Cut-Ende": "Cut end", "Tempo-Start": "Tempo start", "Tempo-Ende": "Tempo end",
+};
+let LANG = (() => { try { const v = localStorage.getItem("djp-lang"); if (v) return v; } catch {} return /^de/i.test(navigator.language || "") ? "de" : "en"; })();
+const LOC = () => (LANG === "en" ? "en-GB" : "de-DE");
+/** Übersetzt einen (deutschen) Text bzw. Schlüssel; {0},{1}… werden ersetzt. */
+function T(k, ...a) {
+  let s = LANG === "en" ? (EN[k] ?? k) : (EN[k + "@de"] ?? k);
+  for (let i = 0; i < a.length; i++) s = s.split("{" + i + "}").join(a[i]);
+  return s;
+}
+const N = x => (+x).toLocaleString(LOC());
+/* =====================================================================
+   DJPatterns – liest VirtualDJ database.xml + History/*.m3u und zeigt
+   Übergänge (davor / danach) als aufklappbaren Baum.
+   Alles läuft lokal im Browser, nichts wird hochgeladen.
+   ===================================================================== */
+
+// ---------------------------------------------------------------- Daten
+const D = {
+  n: 0,              // Anzahl Titel
+  name: [],          // Anzeigename
+  path: [],          // Dateipfad
+  dbPlays: [],       // PlayCount aus database.xml (falls vorhanden)
+  inDb: null,        // Uint8Array: Titel steht in database.xml
+  hist: null,        // Int32Array: alle Plays chronologisch, -1 = Sessiongrenze
+  histSess: null,    // Int32Array: Session-Index pro Position
+  sessions: [],      // {name, date}
+  occStart: null,    // CSR: Positionen in hist je Titel
+  occPos: null,
+  lastSess: null,    // Int32Array: letzte Session je Titel (-1 = nie)
+  lc: [],            // Name klein (Suche)
+};
+
+// Nur Audio- und Videodateien werden berücksichtigt (keine .vdjedit, .vdjsample, Bilder usw.)
+const MEDIA_EXT = new Set(("mp3 mp2 mpa wav wave aif aiff aifc flac ogg oga opus m4a m4b aac wma alac ape wv mpc ac3 dts dsf dff caf amr mka " +
+  "mp4 m4v mov avi mkv webm wmv flv f4v mpg mpeg mpe vob ts m2ts mts 3gp 3g2 ogv divx xvid asf rm rmvb").split(" "));
+const isMedia = p => { const b = p.replace(/\//g, "\\"), i = b.lastIndexOf("."); return i > b.lastIndexOf("\\") && MEDIA_EXT.has(b.slice(i + 1).toLowerCase()); };
+const normPath = p => p.replace(/\//g, "\\").trim().toLowerCase();
+const baseName = p => { const s = p.replace(/\//g, "\\"); return s.slice(s.lastIndexOf("\\") + 1); };
+const stripExt = s => s.replace(/\.[^.\\]{1,5}$/, "");
+
+const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+function xdec(s) {
+  if (s.indexOf("&") < 0) return s;
+  return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
+    if (e[0] === "#") return String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
+    return ENT[e.toLowerCase()];
+  });
+}
+function attr(s, name) {
+  const i = s.indexOf(" " + name + '="');
+  if (i < 0) return "";
+  const a = i + name.length + 3, b = s.indexOf('"', a);
+  return xdec(s.slice(a, b));
+}
+
+// --------------------------------------------- Tags & Formatierung
+function songName(author, title, remix, fp) {
+  let n = title ? (author ? author + " – " + title : title) : stripExt(baseName(fp));
+  if (remix && title && n.toLowerCase().indexOf(remix.toLowerCase()) < 0) n += " (" + remix + ")";
+  return n;
+}
+function searchText(i, name, path, meta) {
+  const m = meta[i];
+  return [name[i], m.tagText ? xdec(m.tagText) : m.genre + " " + m.album, m.comment, path[i]].join(" ").toLowerCase();
+}
+// Tonart → Camelot (z. B. "Am" → "8A"); akzeptiert auch "8A" und Open Key ("1m"/"1d")
+const CAM = { "B": "1B", "F#": "2B", "GB": "2B", "DB": "3B", "C#": "3B", "AB": "4B", "G#": "4B", "EB": "5B", "D#": "5B", "BB": "6B", "A#": "6B", "F": "7B", "C": "8B", "G": "9B", "D": "10B", "A": "11B", "E": "12B",
+  "G#M": "1A", "ABM": "1A", "D#M": "2A", "EBM": "2A", "BBM": "3A", "A#M": "3A", "FM": "4A", "CM": "5A", "GM": "6A", "DM": "7A", "AM": "8A", "EM": "9A", "BM": "10A", "F#M": "11A", "GBM": "11A", "C#M": "12A", "DBM": "12A" };
+const camCache = new Map();
+function camelot(k) {
+  if (!k) return "";
+  let c = camCache.get(k);
+  if (c !== undefined) return c;
+  const u = k.trim().replace(/♯/g, "#").replace(/♭/g, "b").replace(/\s*(minor|moll|min)$/i, "m").replace(/\s*(major|dur|maj)$/i, "");
+  let m;
+  if ((m = /^(\d{1,2})([AB])$/i.exec(u))) c = +m[1] + m[2].toUpperCase();
+  else if ((m = /^(\d{1,2})([md])$/i.exec(u))) c = (((+m[1] + 6) % 12) + 1) + (m[2].toLowerCase() === "m" ? "A" : "B");
+  else c = CAM[u.charAt(0).toUpperCase() + u.slice(1).toUpperCase()] || CAM[u.toUpperCase()] || "";
+  camCache.set(k, c);
+  return c;
+}
+/** 2 = gleiche Tonart, 1 = harmonisch passend (Camelot ±1 / Paralleltonart), 0 = nicht passend, -1 = unbekannt */
+function harmonic(a, b) {
+  if (!a || !b) return -1;
+  if (a === b) return 2;
+  const na = parseInt(a), nb = parseInt(b), la = a.slice(-1), lb = b.slice(-1);
+  if (na === nb) return 1;
+  if (la === lb && ((na % 12) + 1 === nb || (nb % 12) + 1 === na)) return 1;
+  return 0;
+}
+const fmtLen = s => { if (!s) return ""; s = Math.round(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const fmtPos = s => { const t = Math.floor(s); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0") + "." + Math.floor((s - t) * 10); };
+const fmtDate = u => { u = +u; if (!u) return ""; const d = new Date(u * 1000); return d.toLocaleDateString(LOC()) + " " + d.toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" }); };
+const fmtBpm = b => b ? (Math.round(b * 10) / 10).toLocaleString(LOC()) : "";
+const stars = n => n ? "★".repeat(Math.min(5, n)) + "☆".repeat(Math.max(0, 5 - n)) : "";
+const bpmOf = s => D.meta[s].bpm, camOf = s => camelot(D.meta[s].key);
+
+// Bekannte Felder der VirtualDJ-Datenbank mit deutschem Namen und Formatierung
+const FIELDS = {
+  Song: { FilePath: ["Datei"], FileSize: ["Dateigröße", v => (v / 1048576).toLocaleString(LOC(), { maximumFractionDigits: 1 }) + " MB"], Flag: ["Flags (Song)"] },
+  Tags: { Author: ["Interpret"], Title: ["Titel"], Remix: ["Remix / Version"], Album: ["Album"], Genre: ["Genre"], Year: ["Jahr"], Composer: ["Komponist"],
+    Label: ["Label"], Remixer: ["Remixer"], TrackNumber: ["Track-Nr."], Grouping: ["Gruppierung"], Stars: ["Bewertung", v => stars(+v)], Key: ["Tonart (Tag)", v => v + (camelot(v) ? "  · " + camelot(v) : "")],
+    Bpm: ["BPM (Tag)"], User1: ["User 1"], User2: ["User 2"], Flag: ["Flags (Tags)"] },
+  Infos: { SongLength: ["Länge", fmtLen], LastModified: ["Datei geändert", fmtDate], FirstSeen: ["Hinzugefügt", fmtDate], FirstPlay: ["Erstmals gespielt", fmtDate],
+    LastPlay: ["Zuletzt gespielt", fmtDate], PlayCount: ["Wiedergaben (Datenbank)"], Bitrate: ["Bitrate", v => v + " kbps"], Cover: ["Cover"], Gain: ["Gain", v => v + " dB"],
+    Color: ["Farbe"], UserColor: ["Farbe (User)"], CorruptedTagsCheck: ["Tag-Prüfung"] },
+  Scan: { Bpm: ["BPM (Analyse)", v => fmtBpm(60 / v)], AltBpm: ["Alternative BPM", v => fmtBpm(60 / v)], Key: ["Tonart (Analyse)", v => v + (camelot(v) ? "  · " + camelot(v) : "")],
+    Volume: ["Lautstärke-Korrektur", v => (+v).toFixed(3)], Phase: ["Beat-Phase"], AudioSig: ["Audio-Signatur"], BeatGrid: ["Beatgrid"], Rigid: ["Festes Beatgrid"], Version: ["Scan-Version"], Flag: ["Flags (Scan)"] },
+};
+const SECT = { Song: "Datei", Tags: "Tags", Infos: "Infos", Scan: "Analyse" };
+const POITYPE = { cue: "Cue", automix: "Automix", remix: "Remix-Punkt", beatgrid: "Beatgrid-Anker", loop: "Loop", action: "Aktion" };
+const AUTOMIX = { realStart: "Start", realEnd: "Ende", fadeStart: "Fade-Beginn", fadeEnd: "Fade-Ende", cutStart: "Cut-Start", cutEnd: "Cut-Ende", tempoStart: "Tempo-Start", tempoEnd: "Tempo-Ende" };
+
+// ID3v2 (MP3-Standard): jedes Feld wird immer angezeigt, auch wenn die
+// database.xml es (noch) nicht enthält. [Frame, Bezeichnung, mögliche VDJ-Attribute, Formatierung]
+const ID3 = [
+  ["TIT2", "Titel", ["Title"]],
+  ["TPE1", "Interpret", ["Author", "Artist"]],
+  ["TPE2", "Album-Interpret", ["AlbumArtist", "Album_Artist", "Band"]],
+  ["TALB", "Album", ["Album"]],
+  ["TIT3", "Untertitel / Version (Remix)", ["Remix", "Subtitle"]],
+  ["TPE4", "Remixer", ["Remixer"]],
+  ["TCON", "Genre", ["Genre"]],
+  ["TDRC", "Jahr", ["Year", "RecordingDate"]],
+  ["TDOR", "Original-Jahr", ["OriginalYear", "OriginalReleaseYear"]],
+  ["TRCK", "Track-Nr.", ["TrackNumber", "Track"]],
+  ["TPOS", "Disc-Nr.", ["DiscNumber", "Disc"]],
+  ["TCOM", "Komponist", ["Composer"]],
+  ["TEXT", "Texter", ["Lyricist"]],
+  ["TPE3", "Dirigent", ["Conductor"]],
+  ["TOPE", "Original-Interpret", ["OriginalArtist"]],
+  ["TPUB", "Label / Verlag", ["Label", "Publisher"]],
+  ["TIT1", "Gruppierung", ["Grouping"]],
+  ["TBPM", "BPM", ["Bpm"], (v, sc) => v || (sc.Bpm ? fmtBpm(60 / sc.Bpm) + " (" + T("Analyse") + ")" : "")],
+  ["TKEY", "Tonart", ["Key"], (v, sc) => { const k = v || sc.Key || ""; return k ? k + (camelot(k) ? "  · Camelot " + camelot(k) : "") + (v ? "" : " (" + T("Analyse") + ")") : ""; }],
+  ["TLEN", "Länge", [], (v, sc, inf) => fmtLen(+inf.SongLength)],
+  ["TMOO", "Stimmung", ["Mood"]],
+  ["TLAN", "Sprache", ["Language"]],
+  ["TMED", "Medium", ["Media", "MediaType"]],
+  ["TCMP", "Compilation", ["Compilation"]],
+  ["TSRC", "ISRC", ["ISRC", "Isrc"]],
+  ["TCOP", "Copyright", ["Copyright"]],
+  ["TENC", "Kodiert von", ["EncodedBy"]],
+  ["TSSE", "Encoder-Software", ["Encoder", "EncoderSettings"]],
+  ["POPM", "Bewertung", ["Stars", "Rating"], v => v ? stars(+v) + "  (" + v + "/5)" : ""],
+  ["COMM", "Kommentar", [], (v, sc, inf, cm) => cm],
+  ["USLT", "Liedtext", ["Lyrics"]],
+  ["APIC", "Cover", [], (v, sc, inf) => inf.Cover ? T("vorhanden") : ""],
+  ["TXXX", "Benutzerfeld 1", ["User1"]],
+  ["TXXX", "Benutzerfeld 2", ["User2"]],
+];
+const ID3_ATTRS = new Set(ID3.flatMap(f => f[2]).concat("Flag"));
+
+/** Liest bei Bedarf ALLE Angaben eines Titels aus der database.xml. */
+function songDetails(id) {
+  const res = { id3: [], sections: [], pois: [] };
+  let tags = {}, inf = {}, sc = {}, song = {}, cm = "";
+  const other = {};
+  if (D.inDb[id]) {
+    const xml = D.dbText.slice(D.dbOff[2 * id], D.dbOff[2 * id + 1]);
+    const re = /<(\w+)((?:\s+[\w:.-]+="[^"]*")*)\s*\/?>/g, are = /([\w:.-]+)="([^"]*)"/g;
+    let m;
+    while ((m = re.exec(xml))) {
+      const attrs = {};
+      let a; are.lastIndex = 0;
+      while ((a = are.exec(m[2]))) attrs[a[1]] = xdec(a[2]);
+      switch (m[1]) {
+        case "Song": song = attrs; break;
+        case "Tags": tags = attrs; break;
+        case "Infos": inf = attrs; break;
+        case "Scan": sc = attrs; break;
+        case "Poi": res.pois.push(attrs); break;
+        case "Comment": break;
+        default: (other[m[1]] = other[m[1]] || []).push(attrs);
+      }
+    }
+    const ci = xml.indexOf("<Comment>");
+    if (ci >= 0) cm = xdec(xml.slice(ci + 9, xml.indexOf("</Comment>", ci)));
+  } else {
+    const m = D.meta[id];
+    tags = { Title: m.title, Author: m.artist, Remix: m.remix, Genre: m.genre, Album: m.album, Year: m.year, Key: m.key, Bpm: m.bpm ? fmtBpm(m.bpm) : "" };
+    inf = { SongLength: m.len }; song = { FilePath: D.path[id] }; cm = m.comment;
+    res.sections.push(["Hinweis", [["Quelle", T("nur History-Datei, Titel fehlt in database.xml")]]]);
+  }
+  for (const [frame, label, keys, fmt] of ID3) {
+    let v = "";
+    for (const k of keys) if (tags[k]) { v = tags[k]; break; }
+    if (fmt) v = fmt(v, sc, inf, cm);
+    res.id3.push([frame, label, v]);
+  }
+  const extra = Object.keys(tags).filter(k => !ID3_ATTRS.has(k) && tags[k] !== "").map(k => [k, tags[k]]);
+  if (tags.Flag) extra.push(["Flags (Tags)", tags.Flag]);
+  if (extra.length) res.sections.push(["Weitere Tags", extra]);
+  const sect = (title, obj, fields) => {
+    const rows = [];
+    for (const k in obj) { if (obj[k] === "") continue; const f = fields[k]; rows.push([f ? f[0] : k, f && f[1] ? f[1](obj[k]) : obj[k]]); }
+    if (rows.length) res.sections.push([title, rows]);
+  };
+  sect("VirtualDJ-Infos", inf, FIELDS.Infos);
+  sect("VirtualDJ-Analyse", sc, FIELDS.Scan);
+  sect("Datei", song, FIELDS.Song);
+  for (const t in other) other[t].forEach((o, i) => sect(t + (other[t].length > 1 ? " " + (i + 1) : ""), o, {}));
+  return res;
+}
+
+// Suchsyntax: freie Wörter + Felder, z. B.  genre:house bpm:120-128 key:8A harm:8A year:1990-1999 stars:>=4
+function parseQuery(q) {
+  const free = [], f = [];
+  const num = v => { let m; if ((m = /^(\d+(?:[.,]\d+)?)-(\d+(?:[.,]\d+)?)$/.exec(v))) return [+m[1].replace(",", "."), +m[2].replace(",", ".")];
+    if ((m = /^(>=|<=|>|<)(\d+(?:[.,]\d+)?)$/.exec(v))) { const x = +m[2].replace(",", "."); return m[1] === ">=" ? [x, Infinity] : m[1] === "<=" ? [-Infinity, x] : m[1] === ">" ? [x + 1e-9, Infinity] : [-Infinity, x - 1e-9]; }
+    const x = +v.replace(",", "."); return isNaN(x) ? null : [x, x + (/[.,]/.test(v) ? 0.05 : 0.999)]; };
+  for (const tok of q.match(/\S+:"[^"]*"|\S+/g) || []) {
+    const c = tok.indexOf(":");
+    const k = c > 0 ? tok.slice(0, c).toLowerCase() : "", v = c > 0 ? tok.slice(c + 1).replace(/^"|"$/g, "").toLowerCase() : "";
+    const txt = fld => f.push(s => (D.meta[s][fld] || "").toLowerCase().indexOf(v) >= 0);
+    const rng = get => { const r = num(v); if (r) f.push(s => { const x = get(s); return x >= r[0] && x <= r[1]; }); };
+    switch (k) {
+      case "genre": case "g": txt("genre"); break;
+      case "album": txt("album"); break;
+      case "artist": case "interpret": txt("artist"); break;
+      case "title": case "titel": txt("title"); break;
+      case "label": txt("label"); break;
+      case "remix": txt("remix"); break;
+      case "comment": case "kommentar": txt("comment"); break;
+      case "bpm": rng(s => D.meta[s].bpm); break;
+      case "year": case "jahr": rng(s => parseInt(D.meta[s].year) || 0); break;
+      case "stars": case "sterne": rng(s => D.meta[s].stars); break;
+      case "plays": case "gespielt": rng(s => plays(s)); break;
+      case "len": case "länge": rng(s => D.meta[s].len / 60); break;
+      case "key": case "tonart": { const cv = camelot(v) || v.toUpperCase(); f.push(s => camOf(s) === cv || (D.meta[s].key || "").toLowerCase() === v); break; }
+      case "harm": { const cv = camelot(v) || v.toUpperCase(); f.push(s => harmonic(cv, camOf(s)) > 0); break; }
+      default: free.push(tok.toLowerCase());
+    }
+  }
+  return { free, f };
+}
+
+/** Baut den Datenbestand aus dem Text der database.xml und den History-Dateien.
+ *  histFiles: [{name: relativer Pfad, text}] */
+function buildData(dbText, histFiles) {
+  const name = [], path = [], dbPlays = [], meta = [], dbOff = [], keyMap = new Map(), baseMap = new Map();
+  let inDbCount = 0, skipped = 0;
+  const skippedHist = { n: 0 };
+  const sub = (body, tag) => { const i = body.indexOf("<" + tag + " "); if (i < 0) return ""; return body.slice(i + tag.length + 1, body.indexOf(">", i)); };
+
+  // --- database.xml: schneller Scan ohne DOM. Häufig gebrauchte Felder
+  // werden sofort gelesen, alles Weitere erst bei Bedarf (songDetails).
+  if (dbText) {
+    let pos = 0;
+    for (;;) {
+      const s = dbText.indexOf("<Song ", pos);
+      if (s < 0) break;
+      const headEnd = dbText.indexOf(">", s);
+      const selfClose = dbText.charCodeAt(headEnd - 1) === 47;
+      let end = selfClose ? headEnd + 1 : dbText.indexOf("</Song>", headEnd);
+      if (end < 0) end = dbText.length;
+      const head = dbText.slice(s + 5, headEnd);
+      const fp = attr(head, "FilePath");
+      pos = end;
+      if (!fp) continue;
+      if (!isMedia(fp)) { skipped++; continue; }
+      const body = selfClose ? "" : dbText.slice(headEnd, end);
+      const tg = sub(body, "Tags"), inf = sub(body, "Infos"), sc = sub(body, "Scan");
+      const author = attr(tg, "Author"), title = attr(tg, "Title"), remix = attr(tg, "Remix");
+      const ci = body.indexOf("<Comment>");
+      const comment = ci >= 0 ? xdec(body.slice(ci + 9, body.indexOf("</Comment>", ci))) : "";
+      const scanBpm = +attr(sc, "Bpm"), tagBpm = +attr(tg, "Bpm");
+      const m = {
+        artist: author, title, remix,
+        genre: attr(tg, "Genre"), album: attr(tg, "Album"), year: attr(tg, "Year"),
+        composer: attr(tg, "Composer"), label: attr(tg, "Label"), remixer: attr(tg, "Remixer"),
+        grouping: attr(tg, "Grouping"), user1: attr(tg, "User1"), user2: attr(tg, "User2"),
+        stars: +attr(tg, "Stars") || 0,
+        bpm: scanBpm > 0 ? 60 / scanBpm : tagBpm > 0 ? tagBpm : 0,
+        key: attr(tg, "Key") || attr(sc, "Key"),
+        len: +attr(inf, "SongLength") || 0,
+        firstSeen: +attr(inf, "FirstSeen") || 0,
+        bitrate: +attr(inf, "Bitrate") || 0,
+        comment,
+        tagText: tg.replace(/\s[\w:.-]+="/g, " ").replace(/"/g, ""),
+      };
+      const id = name.length;
+      name.push(songName(author, title, remix, fp));
+      path.push(fp); dbPlays.push(+attr(inf, "PlayCount") || 0); meta.push(m); dbOff.push(s, end);
+      keyMap.set(normPath(fp), id);
+      const bn = baseName(fp).toLowerCase();
+      baseMap.set(bn, baseMap.has(bn) ? -1 : id); // -1 = nicht eindeutig
+      inDbCount++;
+    }
+  }
+
+  // --- History: m3u-Dateien chronologisch sortieren
+  const dateOf = f => { const m = /(\d{4})[-_.](\d{2})[-_.](\d{2})/.exec(baseName(f.name)) || /(\d{4})[-_.](\d{2})[-_.](\d{2})/.exec(f.name); return m ? m[1] + "-" + m[2] + "-" + m[3] : ""; };
+  const files = histFiles.map(f => ({ ...f, date: dateOf(f) }));
+  files.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+  const lookup = (fp, mt) => {
+    const k = normPath(fp);
+    let id = keyMap.get(k);
+    if (id !== undefined) return id;
+    const b = baseMap.get(baseName(fp).toLowerCase());
+    if (b !== undefined && b >= 0) { keyMap.set(k, b); return b; }
+    id = name.length;
+    const x = mt || {};
+    name.push(songName(x.artist || "", x.title || "", x.remix || "", fp)); path.push(fp); dbPlays.push(0);
+    meta.push({ artist: x.artist || "", title: x.title || "", remix: x.remix || "", genre: x.genre || "", album: x.album || "", year: x.year || "",
+      composer: "", label: "", remixer: "", grouping: "", user1: "", user2: "", stars: 0, bpm: +x.bpm || 0, key: x.key || "", len: +x.songlength || 0,
+      firstSeen: 0, bitrate: 0, comment: x.comment || "" });
+    keyMap.set(k, id);
+    return id;
+  };
+
+  const hist = [], histSess = [], sessions = [];
+  const tagRe = /<(\w+)>([^<]*)<\/\1>/g;
+  for (const f of files) {
+    const si = sessions.length;
+    sessions.push({ name: f.name, date: f.date });
+    let em = null, last = -2, added = 0;
+    const lines = f.text.split(/\r?\n/);
+    for (let line of lines) {
+      line = line.trim();
+      if (!line) continue;
+      if (line.charCodeAt(0) === 35) { // '#'
+        if (line.startsWith("#EXTVDJ:")) {
+          em = {}; let m; tagRe.lastIndex = 0;
+          while ((m = tagRe.exec(line))) em[m[1].toLowerCase()] = xdec(m[2]);
+        } else if (line.startsWith("#EXTINF:")) {
+          const c = line.indexOf(","), t = c >= 0 ? line.slice(c + 1) : "", d = t.indexOf(" - ");
+          em = d > 0 ? { artist: t.slice(0, d), title: t.slice(d + 3) } : { title: t };
+        }
+        continue;
+      }
+      if (!isMedia(line)) { em = null; skippedHist.n++; continue; }
+      const id = lookup(line, em);
+      em = null;
+      if (id === last) continue; // gleicher Titel direkt nochmal geladen
+      hist.push(id); histSess.push(si); last = id; added++;
+    }
+    if (added) { hist.push(-1); histSess.push(si); }
+  }
+
+  // --- CSR-Index: Vorkommen je Titel
+  const n = name.length, H = Int32Array.from(hist);
+  const occStart = new Int32Array(n + 1);
+  for (let i = 0; i < H.length; i++) if (H[i] >= 0) occStart[H[i] + 1]++;
+  for (let i = 0; i < n; i++) occStart[i + 1] += occStart[i];
+  const fill = occStart.slice(0, n), occPos = new Int32Array(occStart[n]);
+  const lastSess = new Int32Array(n).fill(-1), HS = Int32Array.from(histSess);
+  for (let i = 0; i < H.length; i++) { const s = H[i]; if (s >= 0) { occPos[fill[s]++] = i; lastSess[s] = HS[i]; } }
+
+  const inDb = new Uint8Array(n); inDb.fill(1, 0, inDbCount);
+  Object.assign(D, { n, name, path, dbPlays, meta, dbText, dbOff: Int32Array.from(dbOff), inDb, hist: H, histSess: HS, sessions, occStart, occPos, lastSess, lc: name.map(s => s.toLowerCase()), sx: name.map((s, i) => searchText(i, name, path, meta)) });
+  for (const m of meta) m.tagText = "";
+  return { songs: n, inDb: inDbCount, plays: occStart[n], sessions: sessions.length, skipped, skippedHist: skippedHist.n };
+}
+
+const plays = id => D.occStart[id + 1] - D.occStart[id];
+const occOf = id => D.occPos.subarray(D.occStart[id], D.occStart[id + 1]);
+
+// ------------------------------------------- Kinder eines Baumknotens
+// Ein Knoten hält "ends": Positionen in hist, an denen sein Titel als
+// Endpunkt der Kette (Wurzel → … → Knoten) vorkommt. Kinder = Nachbarn
+// dieser Positionen (dir +1 = danach, -1 = davor). Laufzeit O(Vorkommen).
+let cnt = null, touched = null;
+function childrenOf(ends, dir, mode) {
+  if (!cnt || cnt.length < D.n) { cnt = new Int32Array(D.n); touched = new Int32Array(D.n); }
+  const H = D.hist, L = H.length;
+  let nt = 0;
+  for (let i = 0; i < ends.length; i++) {
+    const p = ends[i] + dir;
+    if (p < 0 || p >= L) continue;
+    const s = H[p];
+    if (s < 0) continue;
+    if (cnt[s]++ === 0) touched[nt++] = s;
+  }
+  const out = new Array(nt);
+  for (let i = 0; i < nt; i++) { const s = touched[i]; out[i] = { song: s, count: cnt[s], ends: null }; }
+  if (mode === "seq") {
+    // Positionen je Kind einsammeln (Counting-Sort in einen Puffer)
+    const off = new Map(); let acc = 0;
+    for (const c of out) { off.set(c.song, acc); acc += c.count; }
+    const buf = new Int32Array(acc), wp = new Map(off);
+    for (let i = 0; i < ends.length; i++) {
+      const p = ends[i] + dir;
+      if (p < 0 || p >= L) continue;
+      const s = H[p];
+      if (s < 0) continue;
+      const w = wp.get(s); buf[w] = p; wp.set(s, w + 1);
+    }
+    for (const c of out) { const o = off.get(c.song); c.ends = buf.subarray(o, o + c.count); }
+  }
+  for (let i = 0; i < nt; i++) cnt[touched[i]] = 0;
+  out.sort((a, b) => b.count - a.count || (D.lc[a.song] < D.lc[b.song] ? -1 : 1));
+  return out;
+}
+
+// -------------------------------------------------- Virtuelle Liste
+function VList(el, renderRow, onEvt) {
+  const spacer = el.querySelector(".spacer"), rowsEl = el.querySelector(".rows");
+  const RH = 24, pool = [];
+  let count = 0, raf = 0;
+  const self = {
+    sel: -1,
+    setCount(c) { count = c; spacer.style.height = c * RH + "px"; self.render(); },
+    render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); },
+    drawNow: () => draw(),
+    scrollTo(i) {
+      const top = i * RH, h = el.clientHeight;
+      if (top < el.scrollTop) el.scrollTop = top;
+      else if (top + RH > el.scrollTop + h) el.scrollTop = top + RH - h;
+    },
+    get count() { return count; },
+    el,
+  };
+  function draw() {
+    const first = Math.max(0, Math.floor(el.scrollTop / RH) - 5);
+    const vis = Math.ceil(el.clientHeight / RH) + 10;
+    const last = Math.min(count, first + vis);
+    rowsEl.style.transform = `translateY(${first * RH}px)`;
+    let k = 0;
+    for (let i = first; i < last; i++, k++) {
+      let r = pool[k];
+      if (!r) { r = document.createElement("div"); pool.push(r); rowsEl.appendChild(r); }
+      r.style.display = "";
+      r.dataset.i = i;
+      renderRow(r, i, i === self.sel);
+    }
+    for (; k < pool.length; k++) pool[k].style.display = "none";
+  }
+  el.addEventListener("scroll", () => self.render(), { passive: true });
+  new ResizeObserver(() => self.render()).observe(el);
+  for (const t of ["click", "dblclick", "mousemove", "mouseleave"]) el.addEventListener(t, e => {
+    const r = e.target.closest(".r");
+    onEvt(t, r ? +r.dataset.i : -1, e);
+  });
+  return self;
+}
+
+// -------------------------------------------------------- Songliste
+let songIdx = new Int32Array(0);
+const $ = id => document.getElementById(id);
+const songList = VList($("songs"), (r, i, sel) => {
+  const s = songIdx[i];
+  r.className = "r" + (sel ? " sel" : "");
+  r.innerHTML = "";
+  const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = D.name[s];
+  const bp = document.createElement("span"); bp.className = "bp"; bp.textContent = fmtBpm(bpmOf(s));
+  const ky = document.createElement("span"); ky.className = "ky"; ky.textContent = camOf(s) || D.meta[s].key;
+  const ct = document.createElement("span"); ct.className = "ct"; ct.textContent = plays(s) + "×";
+  r.append(nm, bp, ky, ct);
+}, (t, i, e) => {
+  if (i < 0) { if (t === "mouseleave") hideTip(); return; }
+  const s = songIdx[i];
+  if (t === "click" || t === "dblclick") { songList.sel = i; songList.render(); setRoot(s, true); }
+  else if (t === "mousemove") showTip(e, s);
+});
+
+// ------------------------------------------------------ Schnellfilter
+// Klick auf einen Info-Chip des gewählten Titels setzt einen Filter, der
+// sofort auf die Titelliste und beide Baum-Tabs wirkt.
+const BPM_TOL = 3, LEN_TOL = 30;
+const filters = new Map(); // kind -> {val, label(), test(s)}
+function makeFilter(kind, s) {
+  const M = D.meta[s];
+  switch (kind) {
+    case "bpm": { const b = M.bpm; if (!b) return null; return { val: fmtBpm(b), label: () => T("BPM {0}–{1}", fmtBpm(b - BPM_TOL), fmtBpm(b + BPM_TOL)), test: x => Math.abs(D.meta[x].bpm - b) <= BPM_TOL }; }
+    case "key": { const c = camOf(s), k = (M.key || "").toLowerCase(); if (!c && !k) return null;
+      return c ? { val: c, label: () => T("Tonart passend zu {0}", c), test: x => harmonic(c, camOf(x)) > 0 }
+               : { val: k, label: () => T("Tonart") + " " + M.key, test: x => (D.meta[x].key || "").toLowerCase() === k }; }
+    case "genre": case "album": case "label": { const v = (M[kind] || "").toLowerCase(); if (!v) return null;
+      const nm = { genre: "Genre", album: "Album", label: "Label" }[kind]; return { val: v, label: () => T(nm) + ": " + M[kind], test: x => (D.meta[x][kind] || "").toLowerCase() === v }; }
+    case "year": { const y = parseInt(M.year); if (!y) return null; const d = Math.floor(y / 10) * 10; return { val: d, label: () => T("{0}er", d), test: x => Math.floor((parseInt(D.meta[x].year) || 0) / 10) * 10 === d }; }
+    case "len": { const l = M.len; if (!l) return null; return { val: Math.round(l), label: () => T("Länge") + " " + fmtLen(Math.max(0, l - LEN_TOL)) + "–" + fmtLen(l + LEN_TOL), test: x => Math.abs(D.meta[x].len - l) <= LEN_TOL }; }
+    case "stars": { const n = M.stars; if (!n) return null; return { val: n, label: () => T("Bewertung") + " ≥ " + "★".repeat(n), test: x => D.meta[x].stars >= n }; }
+    case "bitrate": { const b = M.bitrate; if (!b) return null; return { val: b, label: () => T("Bitrate") + " ≥ " + b + " kbps", test: x => D.meta[x].bitrate >= b }; }
+  }
+  return null;
+}
+const passes = s => { for (const f of filters.values()) if (!f.test(s)) return false; return true; };
+function toggleFilter(kind, s) {
+  const f = makeFilter(kind, s);
+  if (!f) return;
+  const cur = filters.get(kind);
+  if (cur && cur.val === f.val) filters.delete(kind); else filters.set(kind, f);
+  filtersChanged();
+}
+function filtersChanged() {
+  renderFilterBar();
+  refreshSongs(true);
+  if (rootSong >= 0) rebuildTrees();
+}
+function renderFilterBar() {
+  const bar = $("filterBar");
+  bar.innerHTML = "";
+  bar.classList.toggle("on", filters.size > 0);
+  if (!filters.size) return;
+  bar.append(el("span", "lbl", T("Aktive Filter:")));
+  for (const [k, f] of filters) { const c = el("span", "chip", f.label() + "  ✕"); c.title = T("Filter entfernen"); c.onclick = () => { filters.delete(k); filtersChanged(); }; bar.append(c); }
+  const clr = el("button", "", T("Alle Filter löschen")); clr.onclick = () => { filters.clear(); filtersChanged(); }; bar.append(clr);
+}
+
+const byName = (a, b) => (D.lc[a] < D.lc[b] ? -1 : D.lc[a] > D.lc[b] ? 1 : 0);
+function refreshSongs(keepSel) {
+  const { free: q, f: qf } = parseQuery($("q").value.trim());
+  const only = $("onlyPlayed").checked, sort = $("sort").value;
+  const arr = [];
+  for (let s = 0; s < D.n; s++) {
+    if (only && plays(s) === 0) continue;
+    if (q.length) { const l = D.sx[s]; let ok = true; for (const w of q) if (l.indexOf(w) < 0) { ok = false; break; } if (!ok) continue; }
+    if (filters.size && !passes(s)) continue;
+    if (qf.length) { let ok = true; for (const fn of qf) if (!fn(s)) { ok = false; break; } if (!ok) continue; }
+    arr.push(s);
+  }
+  if (sort === "plays") arr.sort((a, b) => plays(b) - plays(a) || (D.lc[a] < D.lc[b] ? -1 : 1));
+  else if (sort === "recent") arr.sort((a, b) => D.lastSess[b] - D.lastSess[a] || plays(b) - plays(a));
+  else if (sort === "name") arr.sort(byName);
+  else {
+    const M = D.meta, camN = s => { const c = camOf(s); return c ? parseInt(c) * 2 + (c.endsWith("B") ? 1 : 0) : 99; };
+    const key = { bpm: s => M[s].bpm || 1e9, key: camN, genre: s => (M[s].genre || "\uffff").toLowerCase(), year: s => -(parseInt(M[s].year) || -1e9),
+      stars: s => -M[s].stars, len: s => M[s].len, added: s => -M[s].firstSeen }[sort];
+    const kv = new Map(arr.map(s => [s, key(s)]));
+    arr.sort((a, b) => { const x = kv.get(a), y = kv.get(b); return x < y ? -1 : x > y ? 1 : byName(a, b); });
+  }
+  songIdx = Int32Array.from(arr);
+  songList.sel = keepSel && rootSong >= 0 ? songIdx.indexOf(rootSong) : -1;
+  $("songs").scrollTop = 0;
+  songList.setCount(songIdx.length);
+  $("songCount").textContent = T("{0} Titel", N(songIdx.length));
+}
+let qTimer = 0;
+$("q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(refreshSongs, 120); });
+$("onlyPlayed").addEventListener("change", refreshSongs);
+$("sort").addEventListener("change", refreshSongs);
+
+// ------------------------------------------------------------- Baum
+// Zeile: {kind:'grp'|'song'|'more', song, depth, dir, ends, count, parentCount, open, anc(Set-Kette), rest}
+let rows = [], rootSong = -1, rootStack = [];
+const tree = VList($("tree"), renderTreeRow, treeEvt);
+
+function renderTreeRow(r, i, sel) {
+  const n = rows[i];
+  const isCyc = n.kind === "song" && n.cyc;
+  r.className = "r " + (n.dir > 0 ? "f" : "b") + (n.kind === "grp" ? " grp" : "") + (n.kind === "more" ? " more" : "") + (isCyc ? " cyc" : "") + (sel ? " sel" : "");
+  r.style.paddingLeft = (8 + n.depth * 18) + "px";
+  r.innerHTML = "";
+  const tw = document.createElement("span"); tw.className = "tw";
+  tw.textContent = n.kind === "more" ? "" : n.leaf ? "·" : n.open ? "▾" : "▸";
+  const dir = document.createElement("span"); dir.className = "dir"; dir.textContent = n.kind === "more" ? "" : n.dir > 0 ? "▶" : "◀";
+  const nm = document.createElement("span"); nm.className = "nm";
+  if (n.kind === "grp") nm.textContent = T(n.dir > 0 ? "Danach gespielt" : "Davor gespielt");
+  else if (n.kind === "more") nm.textContent = T("… {0} weitere Titel anzeigen", N(n.rest.length));
+  else nm.textContent = (isCyc ? "↻ " : "") + D.name[n.song];
+  r.append(tw, dir, nm);
+  if (n.kind === "song") {
+    const bp = document.createElement("span"); bp.className = "bp"; bp.textContent = fmtBpm(bpmOf(n.song));
+    const ky = document.createElement("span"); const c = camOf(n.song);
+    const prev = n.anc[n.anc.length - 1], h = prev === undefined ? -1 : harmonic(camOf(prev), c);
+    ky.className = "ky" + (h >= 0 ? " h" + h : ""); ky.textContent = c || D.meta[n.song].key;
+    if (h >= 0) ky.title = T(h === 2 ? "gleiche Tonart wie der Nachbartitel" : h === 1 ? "harmonisch passend zum Nachbartitel" : "nicht harmonisch zum Nachbartitel");
+    r.append(bp, ky);
+  }
+  if (n.kind !== "more") {
+    const ct = document.createElement("span"); ct.className = "ct";
+    const pct = n.parentCount ? Math.round(n.count * 1000 / n.parentCount) / 10 : 0;
+    ct.textContent = n.kind === "grp" ? T("{0} Übergänge", N(n.count)) : `${n.count}×  ${pct.toLocaleString(LOC())} %`;
+    const bar = document.createElement("span"); bar.className = "bar";
+    const bi = document.createElement("i"); bi.style.width = (n.kind === "grp" ? (n.count ? 100 : 0) : pct) + "%"; bar.append(bi);
+    r.append(ct, bar);
+  }
+}
+
+const PAGE = 200; // max. sofort gezeigte Kinder pro Knoten (Rest per Klick)
+function makeChildRows(n) {
+  const mode = $("mode").value, min = Math.max(1, +$("minCount").value || 1);
+  const ends = n.kind === "grp" || mode === "seq" ? n.ends : occOf(n.song);
+  let kids = childrenOf(ends, n.dir, mode).filter(c => c.count >= min && (!filters.size || passes(c.song)));
+  const total = n.kind === "grp" ? n.count : ends.length;
+  return pageRows(kids, n, total, mode);
+}
+function pageRows(kids, n, total, mode) {
+  const out = [];
+  const depth = n.depth + 1;
+  const anc = n.kind === "grp" ? [rootSong] : n.anc.concat(n.song);
+  const lim = Math.min(kids.length, PAGE);
+  for (let i = 0; i < lim; i++) {
+    const c = kids[i];
+    const ends = mode === "seq" ? c.ends : null;
+    const leaf = mode === "seq" ? !hasNeighbor(ends, n.dir) : false;
+    out.push({ kind: "song", song: c.song, depth, dir: n.dir, ends, count: c.count, parentCount: total, open: false, anc, cyc: anc.includes(c.song), leaf });
+  }
+  if (kids.length > lim) out.push({ kind: "more", depth, dir: n.dir, rest: kids.slice(lim), parentCount: total, anc, src: n });
+  return out;
+}
+function hasNeighbor(ends, dir) {
+  const H = D.hist, L = H.length;
+  for (let i = 0; i < ends.length; i++) { const p = ends[i] + dir; if (p >= 0 && p < L && H[p] >= 0) return true; }
+  return false;
+}
+function subtreeEnd(i) { const d = rows[i].depth; let j = i + 1; while (j < rows.length && rows[j].depth > d) j++; return j; }
+function spliceRows(at, del, ins) {
+  // schnelles Einfügen auch für sehr lange Arrays
+  if (ins.length < 50000) rows.splice(at, del, ...ins);
+  else rows = rows.slice(0, at).concat(ins, rows.slice(at + del));
+}
+function toggle(i, force) {
+  const n = rows[i];
+  if (!n || n.leaf) return;
+  if (n.kind === "more") {
+    const mode = $("mode").value;
+    const more = pageRows(n.rest, { ...n.src, depth: n.depth - 1 }, n.parentCount, mode);
+    spliceRows(i, 1, more);
+    tree.setCount(rows.length); return;
+  }
+  const open = force === undefined ? !n.open : force;
+  if (open === n.open) return;
+  if (open) {
+    const kids = makeChildRows(n);
+    n.open = true;
+    if (!kids.length) n.leaf = true;
+    spliceRows(i + 1, 0, kids);
+  } else {
+    n.open = false;
+    spliceRows(i + 1, subtreeEnd(i) - i - 1, []);
+  }
+  tree.setCount(rows.length);
+}
+
+// Zwei getrennte Bäume (Tabs): Danach (+1) und Davor (-1). Jeder Tab behält
+// seinen Aufklapp-Zustand, seine Auswahl und Scrollposition.
+let curDir = 1;
+const tabState = { "1": null, "-1": null };
+function buildTab(s, dir) {
+  const occ = occOf(s);
+  const grp = { kind: "grp", song: s, depth: -1, dir, ends: occ, count: countNeighbors(occ, dir), anc: [] };
+  return { grp, rows: makeChildRows(grp), sel: 0, scroll: 0 };
+}
+function showTab(dir) {
+  const cur = tabState[curDir];
+  if (cur) { cur.rows = rows; cur.sel = tree.sel; cur.scroll = $("tree").scrollTop; }
+  curDir = dir;
+  for (const b of document.querySelectorAll(".tab")) b.classList.toggle("on", +b.dataset.dir === dir);
+  const t = tabState[dir];
+  rows = t ? t.rows : [];
+  tree.sel = t ? t.sel : -1;
+  tree.setCount(rows.length);
+  $("tree").scrollTop = t ? t.scroll : 0;
+  tree.drawNow();
+}
+function tabCount(t) {
+  let c = 0;
+  for (const r of t.rows) if (r.depth === 0) c += r.kind === "more" ? r.rest.reduce((a, k) => a + k.count, 0) : r.count;
+  return c;
+}
+function renderTabCounts() {
+  for (const [d, id] of [["1", "cntF"], ["-1", "cntB"]]) {
+    const t = tabState[d]; if (!t) { $(id).textContent = ""; continue; }
+    $(id).textContent = "(" + (filters.size || +$("minCount").value > 1 ? T("{0} von {1}", N(tabCount(t)), N(t.grp.count)) : N(t.grp.count)) + ")";
+  }
+}
+function rebuildTrees() {
+  tabState["1"] = buildTab(rootSong, 1); tabState["-1"] = buildTab(rootSong, -1);
+  rows = tabState[curDir].rows; tree.sel = 0; $("tree").scrollTop = 0;
+  tabState[curDir].scroll = 0;
+  showTab(curDir);
+  renderTabCounts();
+  renderRootInfo();
+}
+function setRoot(s, push) {
+  if (push && rootSong >= 0 && rootSong !== s) rootStack.push(rootSong);
+  rootSong = s;
+  $("btnBack").disabled = !rootStack.length;
+  tabState["1"] = buildTab(s, 1); tabState["-1"] = buildTab(s, -1);
+  renderTabCounts();
+  tabState[curDir].scroll = 0;
+  rows = tabState[curDir].rows; tree.sel = 0; $("tree").scrollTop = 0;
+  showTab(curDir);
+  renderRootInfo();
+  renderCrumbs();
+}
+for (const b of document.querySelectorAll(".tab")) b.onclick = () => { showTab(+b.dataset.dir); $("tree").focus(); };
+function countNeighbors(ends, dir) { const H = D.hist; let c = 0; for (let i = 0; i < ends.length; i++) { const p = ends[i] + dir; if (p >= 0 && p < H.length && H[p] >= 0) c++; } return c; }
+function sessCount(s) { const o = occOf(s); const set = new Set(); for (let i = 0; i < o.length; i++) set.add(D.histSess[o[i]]); return set.size; }
+let detOpen = false;
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+function renderRootInfo() {
+  const s = rootSong, box = $("rootInfo"), M = D.meta[s];
+  const ls = D.lastSess[s], sess = ls >= 0 ? D.sessions[ls] : null;
+  box.innerHTML = "";
+  box.append(el("div", "t", D.name[s]));
+  box.append(el("div", "m", T("{0}× gespielt in {1} Sessions", plays(s), N(sessCount(s))) + (sess ? T(" · zuletzt {0}", sess.date || sess.name) : "") +
+    (D.dbPlays[s] ? T(" · PlayCount laut Datenbank: {0}", D.dbPlays[s]) : "") + (D.inDb[s] ? "" : T(" · nicht in database.xml"))));
+  const chips = el("div", "chips");
+  const chip = (k, v, kind) => {
+    if (!v) return;
+    const c = el("span", "chip");
+    c.append(el("b", "", T(k)), document.createTextNode(v));
+    const f = kind && makeFilter(kind, s);
+    if (f) {
+      const cur = filters.get(kind), on = cur && cur.val === f.val;
+      c.classList.add("fl"); if (on) c.classList.add("on");
+      c.title = on ? T("Filter entfernen") : T("Als Filter verwenden: {0}", f.label());
+      c.onclick = () => toggleFilter(kind, s);
+    }
+    chips.append(c);
+  };
+  chip("BPM", fmtBpm(M.bpm), "bpm"); chip("Tonart", M.key ? M.key + (camOf(s) && camOf(s) !== M.key ? " · " + camOf(s) : "") : "", "key");
+  chip("Genre", M.genre, "genre"); chip("Jahr", M.year, "year"); chip("Länge", fmtLen(M.len), "len"); chip("Album", M.album, "album"); chip("Label", M.label, "label");
+  chip("Bewertung", stars(M.stars), "stars"); chip("Bitrate", M.bitrate ? M.bitrate + " kbps" : "", "bitrate");
+  box.append(chips);
+  const det = el("details", "det"); det.open = detOpen;
+  det.ontoggle = () => { detOpen = det.open; if (det.open && !det.dataset.done) fillDetails(det, s); };
+  det.append(el("summary", "", T("Alle Tags & Infos (ID3-Standard + VirtualDJ)")));
+  box.append(det);
+  if (detOpen) fillDetails(det, s);
+}
+function fillDetails(det, s) {
+  det.dataset.done = "1";
+  const d = songDetails(s), g = el("div", "grid");
+  const kv = (k, v, frame) => { const r = el("div", "kv" + (v ? "" : " none")); const kk = el("span", "k"); if (frame) kk.append(el("i", "", frame)); kk.append(document.createTextNode(T(k))); r.append(kk, el("span", "v", v || "—")); g.append(r); };
+  g.append(el("h4", "", T("ID3-Tags (MP3-Standard)")));
+  for (const [f, k, v] of d.id3) kv(k, v, f);
+  for (const [title, rows] of d.sections) { g.append(el("h4", "", T(title))); for (const [k, v] of rows) kv(k, v); }
+  if (d.pois.length) {
+    g.append(el("h4", "", T("Cue-Punkte & Marker ({0})", d.pois.length)));
+    const sorted = d.pois.slice().sort((a, b) => (+a.Pos || 0) - (+b.Pos || 0));
+    for (const p of sorted) {
+      const type = T(POITYPE[p.Type] || p.Type || "Marker");
+      const label = type + (p.Num ? " " + p.Num : "") + (p.Point ? " · " + T(AUTOMIX[p.Point] || p.Point) : "");
+      const rest = Object.keys(p).filter(k => !["Pos", "Type", "Num", "Point", "Name"].includes(k)).map(k => k + "=" + p[k]).join(", ");
+      kv(label, (p.Pos !== undefined ? fmtPos(+p.Pos) : "") + (p.Name ? "  „" + p.Name + "“" : "") + (rest ? "  (" + rest + ")" : ""));
+    }
+  }
+  det.append(g);
+}
+function renderCrumbs() {
+  const c = $("crumbs"); c.innerHTML = "";
+  for (const s of rootStack.slice(-4)) { const a = document.createElement("a"); a.textContent = D.name[s]; a.title = D.name[s]; a.onclick = () => { while (rootStack.length && rootStack[rootStack.length - 1] !== s) rootStack.pop(); rootStack.pop(); setRoot(s, false); }; c.append(a, document.createTextNode(" › ")); }
+}
+
+function treeEvt(t, i, e) {
+  if (i < 0) { if (t === "mouseleave") hideTip(); return; }
+  const n = rows[i];
+  if (t === "click") {
+    tree.sel = i; $("tree").focus({ preventScroll: true });
+    if (n.kind === "more" || e.target.classList.contains("tw") || n.kind === "grp") toggle(i); else tree.render();
+  } else if (t === "dblclick") {
+    if (n.kind === "song") setRoot(n.song, true);
+  } else if (t === "mousemove") {
+    if (n.kind === "song") showTip(e, n.song, n); else hideTip();
+  }
+}
+$("tree").addEventListener("keydown", e => {
+  if (e.key === "Tab" && rootSong >= 0) { showTab(-curDir); e.preventDefault(); return; }
+  if (!rows.length) return;
+  let i = tree.sel;
+  const n = rows[i];
+  switch (e.key) {
+    case "ArrowDown": i = Math.min(rows.length - 1, i + 1); break;
+    case "ArrowUp": i = Math.max(0, i - 1); break;
+    case "PageDown": i = Math.min(rows.length - 1, i + 20); break;
+    case "PageUp": i = Math.max(0, i - 20); break;
+    case "Home": i = 0; break;
+    case "End": i = rows.length - 1; break;
+    case "ArrowRight": if (n && !n.open && !n.leaf) toggle(i, true); else if (n && n.open) i++; break;
+    case "ArrowLeft":
+      if (e.altKey) { goBack(); e.preventDefault(); return; }
+      if (n && n.open) toggle(i, false); else if (n) { let j = i - 1; while (j >= 0 && rows[j].depth >= n.depth) j--; if (j >= 0) i = j; }
+      break;
+    case "Enter": if (n && n.kind === "song") { setRoot(n.song, true); e.preventDefault(); return; } if (n) toggle(i); break;
+    case " ": if (n) toggle(i); break;
+    case "Tab": showTab(-curDir); e.preventDefault(); return;
+    default: return;
+  }
+  e.preventDefault();
+  tree.sel = i; tree.scrollTo(i); tree.render();
+});
+$("songs").addEventListener("keydown", e => {
+  let i = songList.sel;
+  if (e.key === "ArrowDown") i = Math.min(songIdx.length - 1, i + 1);
+  else if (e.key === "ArrowUp") i = Math.max(0, i - 1);
+  else if (e.key === "PageDown") i = Math.min(songIdx.length - 1, i + 20);
+  else if (e.key === "PageUp") i = Math.max(0, i - 20);
+  else if (e.key === "Enter" || e.key === "ArrowRight") { $("tree").focus(); e.preventDefault(); return; }
+  else return;
+  e.preventDefault();
+  songList.sel = i; songList.scrollTo(i); songList.render();
+  if (i >= 0) { clearTimeout(qTimer); qTimer = setTimeout(() => setRoot(songIdx[i], false), 60); }
+});
+function goBack() { if (rootStack.length) { setRoot(rootStack.pop(), false); } }
+$("btnBack").onclick = goBack;
+$("btnCollapse").onclick = () => { if (rootSong < 0) return; rows = rows.filter(r => r.depth === 0); for (const r of rows) { r.open = false; } tree.sel = 0; tree.setCount(rows.length); };
+$("mode").onchange = () => { if (rootSong >= 0) setRoot(rootSong, false); };
+$("minCount").onchange = () => { if (rootSong >= 0) setRoot(rootSong, false); };
+document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "f") { e.preventDefault(); $("q").focus(); $("q").select(); } });
+
+// ----------------------------------------------------------- Tooltip
+const tip = $("tip");
+function showTip(e, s, n) {
+  const M = D.meta[s];
+  let txt = D.name[s] + "\n" + [M.genre, M.year, M.bpm ? fmtBpm(M.bpm) + " BPM" : "", M.key ? M.key + (camOf(s) ? " (" + camOf(s) + ")" : "") : "", fmtLen(M.len), stars(M.stars)].filter(Boolean).join(" · ") +
+    "\n" + D.path[s] + "\n" + T("Gesamt gespielt: {0}×", plays(s));
+  if (n) {
+    const chain = n.anc.concat(s).map(x => D.name[x]);
+    if (n.dir < 0) chain.reverse();
+    txt += `\n\n${T($("mode").value === "seq" ? "Abfolge" : "Übergang")} (${n.count}×):\n  ` + ($("mode").value === "seq" ? chain : (n.dir > 0 ? [D.name[n.anc[n.anc.length - 1]], D.name[s]] : [D.name[s], D.name[n.anc[n.anc.length - 1]]])).join("\n→ ");
+  }
+  tip.textContent = txt; tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.style.display = "none"; }
+$("tree").addEventListener("scroll", hideTip, { passive: true });
+
+// ------------------------------------------------------ Datei-Laden
+const busy = (on, msg) => { $("busy").classList.toggle("on", on); if (msg) $("busyMsg").textContent = msg; };
+async function decode(file) {
+  const buf = await file.arrayBuffer();
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch { return new TextDecoder("windows-1252").decode(buf); }
+}
+async function pool(items, n, fn) { let i = 0; const out = new Array(items.length); await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } })); return out; }
+
+/** entries: [{rel: Pfad relativ zum VirtualDJ-Ordner, file: File}] */
+async function loadEntries(entries) {
+  const t0 = performance.now();
+  busy(true, T("Lese Dateien…"));
+  const norm = e => e.rel.replace(/\\/g, "/").replace(/^[^/]*\/(?=(database\.xml|History\/))/i, "");
+  let db = null; const hist = [];
+  for (const e of entries) {
+    const r = norm(e);
+    if (/^database\.xml$/i.test(r)) db = e.file;
+    else if (/^History\/.*\.m3u8?$/i.test(r)) hist.push({ name: r.slice(8), file: e.file });
+  }
+  if (!db && !hist.length) { busy(false); alert(T("NOFILES")); return null; }
+  const dbText = db ? await decode(db) : "";
+  const histFiles = await pool(hist, 32, async h => ({ name: h.name, text: await decode(h.file) }));
+  const t1 = performance.now();
+  busy(true, T("Analysiere…"));
+  await new Promise(r => setTimeout(r, 0));
+  const st = buildData(dbText, histFiles);
+  const t2 = performance.now();
+  filters.clear(); renderFilterBar();
+  rootSong = -1; rootStack = []; rows = []; tree.setCount(0); tabState["1"] = tabState["-1"] = null; $("cntF").textContent = $("cntB").textContent = "";
+  refreshSongs();
+  lastStats = { ...st, readMs: t1 - t0, buildMs: t2 - t1 };
+  renderStats();
+  renderIntro();
+  if (!st.plays) { $("onlyPlayed").checked = false; refreshSongs(); }
+  busy(false);
+  if (songIdx.length && st.plays) { songList.sel = 0; setRoot(songIdx[0], false); songList.render(); }
+  return { ...st, readMs: t1 - t0, buildMs: t2 - t1 };
+}
+window.__djpLoad = loadEntries; // für Tests
+let lastStats = null;
+function renderStats() {
+  const st = lastStats;
+  $("stats").textContent = !st ? T("Kein Ordner geladen") : T("{0} Titel · {1} Plays · {2} Sessions", N(st.songs), N(st.plays), N(st.sessions)) +
+    (st.skipped + st.skippedHist ? T(" · {0} Nicht-Mediendateien ausgeblendet", N(st.skipped + st.skippedHist)) : "") + T(" · gelesen {0} ms, analysiert {1} ms", Math.round(st.readMs), Math.round(st.buildMs));
+}
+function renderIntro() {
+  if (rootSong >= 0) return renderRootInfo();
+  $("rootInfo").innerHTML = '<div class="empty" style="padding:0">' + T(lastStats && !lastStats.plays ? "NOHIST" : "INTRO") + "</div>";
+}
+
+// File System Access API (Edge/Chrome): Ordner merken
+const IDB = { db: null,
+  async open() { if (this.db) return this.db; return this.db = await new Promise((res, rej) => { const r = indexedDB.open("djpatterns", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async get(k) { const db = await this.open(); return new Promise(res => { const r = db.transaction("kv").objectStore("kv").get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(undefined); }); },
+  async set(k, v) { const db = await this.open(); return new Promise(res => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete = res; tx.onerror = res; }); },
+};
+async function collectFromHandle(dir) {
+  const out = [];
+  try { const fh = await dir.getFileHandle("database.xml"); out.push({ rel: "database.xml", file: await fh.getFile() }); } catch {}
+  let h = null; try { h = await dir.getDirectoryHandle("History"); } catch {}
+  async function walk(d, prefix) {
+    const subs = [];
+    for await (const [nm, e] of d.entries()) {
+      if (e.kind === "directory") subs.push(walk(e, prefix + nm + "/"));
+      else if (/\.m3u8?$/i.test(nm)) out.push({ rel: prefix + nm, handle: e });
+    }
+    await Promise.all(subs);
+  }
+  if (h) await walk(h, "History/");
+  await pool(out.filter(o => o.handle), 32, async o => { o.file = await o.handle.getFile(); });
+  return out;
+}
+let lastHandle = null;
+async function openHandle(h) {
+  if ((await h.queryPermission({ mode: "read" })) !== "granted" && (await h.requestPermission({ mode: "read" })) !== "granted") return;
+  busy(true, T("Suche Dateien…"));
+  try { await loadEntries(await collectFromHandle(h)); lastHandle = h; $("btnReload").disabled = false; applyLang(); }
+  finally { busy(false); }
+}
+$("btnOpen").onclick = async () => {
+  if (window.showDirectoryPicker) {
+    try { const h = await showDirectoryPicker({ id: "virtualdj", mode: "read" }); await IDB.set("dir", h); await openHandle(h); }
+    catch (e) { if (e.name !== "AbortError") { console.error(e); alert(T("Fehler: {0}", e.message)); } busy(false); }
+  } else $("dirInput").click();
+};
+$("dirInput").onchange = async e => {
+  const files = [...e.target.files].filter(f => /(^|\/)(database\.xml|History\/.*\.m3u8?)$/i.test(f.webkitRelativePath.split("/").slice(1).join("/")));
+  await loadEntries(files.map(f => ({ rel: f.webkitRelativePath, file: f })));
+  e.target.value = "";
+};
+$("btnReload").onclick = async () => { const h = lastHandle || await IDB.get("dir"); if (h) await openHandle(h); };
+(async () => { try { if (window.showDirectoryPicker) { const h = await IDB.get("dir"); if (h) { $("btnReload").disabled = false; reloadName = h.name; applyLang(); } } } catch {} })();
+
+// Sprache anwenden (statische Texte + alles neu zeichnen)
+let reloadName = "";
+function applyLang() {
+  document.documentElement.lang = LANG;
+  $("lang").value = LANG;
+  for (const e of document.querySelectorAll("[data-t]")) e.textContent = T(e.dataset.t);
+  for (const e of document.querySelectorAll("[data-tt]")) e.title = T(e.dataset.tt);
+  for (const e of document.querySelectorAll("[data-ph]")) e.placeholder = T(e.dataset.ph);
+  for (const e of document.querySelectorAll("[data-h]")) e.innerHTML = T(e.dataset.h);
+  if (reloadName && !lastHandle) { $("btnReload").textContent = T("„{0}“ laden", reloadName); $("btnReload").title = T("Zuletzt geöffneten Ordner einlesen"); }
+  else if (lastHandle) $("btnReload").title = T("Neu einlesen: {0}", lastHandle.name);
+  $("busyMsg").textContent = T("Lade…");
+  renderStats();
+  renderFilterBar();
+  renderTabCounts();
+  if (D.n) $("songCount").textContent = T("{0} Titel", N(songIdx.length));
+  renderIntro();
+  songList.render(); tree.render();
+}
+$("lang").onchange = () => { LANG = $("lang").value; try { localStorage.setItem("djp-lang", LANG); } catch {} applyLang(); };
+applyLang();
+</script>
+</body>
+</html>
