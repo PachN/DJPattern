@@ -36,7 +36,6 @@ DJPatterns comes as a **single HTML file**.
 - [Search](#search)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Performance](#performance)
-- [Test data](#test-data)
 - [FAQ](#faq)
 
 ---
@@ -203,16 +202,6 @@ DJPatterns is built for very large libraries and long histories:
 - Both the track list and the tree are **virtualised**: only the visible rows exist in the page, so thousands of expanded rows stay smooth.
 
 Measured with a generated library of **200,000 tracks, ~490,000 plays and 10,000 sessions**: about 3 seconds to load and analyse, and under 5 ms to expand a node.
-
----
-
-## Test data
-
-- **`Testdaten/VirtualDJ`** is a ready-made, fictional VirtualDJ folder: 800 tracks with full tags and cue points, and 48 gigs (club, rave, wedding, birthday) from January 2025 to October 2026. Open this folder in DJPatterns to try everything out.
-- Regenerate it: `node tools/gen-testdaten.js <target folder>`
-- Create a large stress-test library: `node tools/gen-lasttest.js <target folder> 200000 10000` (tracks, sessions)
-
-All names in the test data are made up.
 
 ---
 
