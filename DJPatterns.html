@@ -25,9 +25,22 @@
   button:disabled { opacity: .4; cursor: default; }
   .stats { color: var(--muted); margin-left: auto; white-space: nowrap; }
   main { flex: 1; display: flex; min-height: 0; }
-  #left { width: 380px; min-width: 240px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel); }
+  #left { width: 420px; min-width: 240px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel); }
   #left .tools { padding: 8px; display: flex; gap: 6px; border-bottom: 1px solid var(--line); }
-  #left .tools input { flex: 1; min-width: 0; }
+  #left .tools select { flex: 1; min-width: 0; }
+  .searchwrap { padding: 10px 8px 8px; border-bottom: 1px solid var(--line); background: #1f242c; }
+  .searchbox { display: flex; align-items: center; gap: 4px; background: #11141a; border: 2px solid #3a4556; border-radius: 8px; padding: 2px 6px 2px 10px; transition: border-color .15s, box-shadow .15s; }
+  .searchbox:focus-within { border-color: var(--acc); box-shadow: 0 0 0 3px rgba(79,179,255,.18); }
+  .searchbox.active { border-color: #2a7bbb; }
+  .searchbox .ico { font-size: 15px; opacity: .75; }
+  .searchbox input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--text); font-size: 15px; padding: 8px 4px; }
+  .searchbox input::placeholder { color: #7d8696; }
+  .sbtn { background: transparent; border: none; color: var(--muted); font-size: 14px; padding: 4px 7px; border-radius: 5px; }
+  .sbtn:hover { background: #2a313d; color: var(--text); }
+  #searchHelp { margin-top: 8px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  #searchHelp code { color: var(--text); background: #2a2f3a; padding: 0 4px; border-radius: 3px; }
+  #searchHelp .ex { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  #searchHelp .chip { font-family: monospace; }
   #right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   #right .tools { padding: 8px 12px; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   #rootInfo { padding: 8px 12px; border-bottom: 1px solid var(--line); min-height: 52px; }
@@ -117,8 +130,25 @@
 <div id="filterBar"></div>
 <main>
   <section id="left">
+    <div class="searchwrap">
+      <div class="searchbox">
+        <span class="ico">🔍</span>
+        <input id="q" type="text" data-ph="Titel, Interpret, Genre … suchen  (Strg+F)" autocomplete="off" spellcheck="false">
+        <button id="qClear" class="sbtn" data-tt="Suche leeren (Esc)" hidden>✕</button>
+        <button id="qHelp" class="sbtn" data-tt="Suchhilfe">?</button>
+      </div>
+      <div id="searchHelp" hidden>
+        <div data-h="SEARCH_HELP_HTML"></div>
+        <div class="ex">
+          <span class="chip fl" data-ins="genre:house">genre:house</span><span class="chip fl" data-ins="bpm:120-128">bpm:120-128</span>
+          <span class="chip fl" data-ins="key:8A">key:8A</span><span class="chip fl" data-ins="harm:8A">harm:8A</span>
+          <span class="chip fl" data-ins="year:1990-1999">year:1990-1999</span><span class="chip fl" data-ins="stars:>=4">stars:>=4</span>
+          <span class="chip fl" data-ins="plays:>10">plays:>10</span><span class="chip fl" data-ins="len:<5">len:&lt;5</span>
+        </div>
+      </div>
+    </div>
     <div class="tools">
-      <input id="q" type="text" data-ph="Suchen…  z. B. house bpm:120-128 key:8A  (Strg+F)" data-tt="SEARCH_HELP" autocomplete="off">
+      <span class="hint" data-t="Sortierung"></span>
       <select id="sort" data-tt="Sortierung">
         <option value="plays" data-t="Meist gespielt"></option>
         <option value="name" data-t="Name"></option>
@@ -221,7 +251,9 @@ const EN = {
   "Texter": "Lyricist", "Dirigent": "Conductor", "Original-Interpret": "Original artist", "Label / Verlag": "Label / publisher", "Stimmung": "Mood", "Sprache": "Language",
   "Medium": "Media type", "Compilation": "Compilation", "ISRC": "ISRC", "Copyright": "Copyright", "Kodiert von": "Encoded by", "Encoder-Software": "Encoder software",
   "Kommentar": "Comment", "Liedtext": "Lyrics", "Benutzerfeld 1": "User field 1", "Benutzerfeld 2": "User field 2", "vorhanden": "present", "Analyse": "analysis",
-  "Hinweis": "Note", "Key": "Key", "Absteigend (klicken zum Umkehren)": "Descending (click to reverse)", "Aufsteigend (klicken zum Umkehren)": "Ascending (click to reverse)", "Aktive Filter:": "Active filters:", "Filter entfernen": "Remove filter", "Alle Filter löschen": "Clear all filters",
+  "Hinweis": "Note", "Titel, Interpret, Genre … suchen  (Strg+F)": "Search title, artist, genre …  (Ctrl+F)", "Suche leeren (Esc)": "Clear search (Esc)", "Suchhilfe": "Search help",
+  "SEARCH_HELP_HTML": "Free text searches all tags, comments and the path. Combine with fields: <code>genre:</code> <code>artist:</code> <code>title:</code> <code>album:</code> <code>label:</code> <code>comment:</code> <code>bpm:</code> <code>key:</code> <code>harm:</code> (harmonically compatible) <code>year:</code> <code>stars:</code> <code>plays:</code> <code>len:</code> (minutes). Ranges: <code>a-b</code> <code>&gt;x</code> <code>&lt;=x</code>. Click an example:",
+  "SEARCH_HELP_HTML@de": "Freitext durchsucht alle Tags, Kommentare und den Pfad. Kombinierbar mit Feldern: <code>genre:</code> <code>artist:</code> <code>title:</code> <code>album:</code> <code>label:</code> <code>comment:</code> <code>bpm:</code> <code>key:</code> <code>harm:</code> (harmonisch passend) <code>year:</code> <code>stars:</code> <code>plays:</code> <code>len:</code> (Minuten). Bereiche: <code>a-b</code> <code>&gt;x</code> <code>&lt;=x</code>. Beispiel anklicken:", "Key": "Key", "Absteigend (klicken zum Umkehren)": "Descending (click to reverse)", "Aufsteigend (klicken zum Umkehren)": "Ascending (click to reverse)", "Aktive Filter:": "Active filters:", "Filter entfernen": "Remove filter", "Alle Filter löschen": "Clear all filters",
   "Als Filter verwenden: {0}": "Use as filter: {0}", "BPM {0}–{1}": "BPM {0}–{1}", "Tonart passend zu {0}": "Key compatible with {0}", "{0}er": "{0}s", "{0} von {1}": "{0} of {1}", "Quelle": "Source", "nur History-Datei, Titel fehlt in database.xml": "history file only, track missing from database.xml",
   "Weitere Tags": "Other tags", "VirtualDJ-Infos": "VirtualDJ info", "VirtualDJ-Analyse": "VirtualDJ analysis", "Aus der History-Datei (nicht in database.xml)": "From the history file (not in database.xml)",
   "Cue": "Cue", "Automix": "Automix", "Remix-Punkt": "Remix point", "Beatgrid-Anker": "Beatgrid anchor", "Loop": "Loop", "Aktion": "Action",
@@ -762,7 +794,22 @@ function refreshSongs(keepSel) {
   $("songCount").textContent = T("{0} Titel", N(songIdx.length));
 }
 let qTimer = 0;
-$("q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(refreshSongs, 120); });
+function qChanged() {
+  const has = $("q").value.length > 0;
+  $("qClear").hidden = !has;
+  $("q").closest(".searchbox").classList.toggle("active", has);
+  clearTimeout(qTimer); qTimer = setTimeout(refreshSongs, 120);
+}
+$("q").addEventListener("input", qChanged);
+$("q").addEventListener("keydown", e => {
+  if (e.key === "Escape") { $("q").value = ""; qChanged(); }
+  else if (e.key === "ArrowDown" || e.key === "Enter") { e.preventDefault(); $("songs").focus(); if (songList.sel < 0 && songIdx.length) { songList.sel = 0; songList.render(); setRoot(songIdx[0], true); } }
+});
+$("qClear").onclick = () => { $("q").value = ""; qChanged(); $("q").focus(); };
+$("qHelp").onclick = () => { $("searchHelp").hidden = !$("searchHelp").hidden; $("qHelp").classList.toggle("on"); };
+for (const c of document.querySelectorAll("#searchHelp [data-ins]")) c.onclick = () => {
+  const v = $("q").value.trim(); $("q").value = (v ? v + " " : "") + c.dataset.ins; qChanged(); $("q").focus();
+};
 $("onlyPlayed").addEventListener("change", refreshSongs);
 let sortRev = false;
 $("sort").addEventListener("change", () => { sortRev = false; refreshSongs(); });
