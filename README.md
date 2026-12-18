@@ -1,14 +1,24 @@
 # DJPatterns
 
-**See what you really play before and after every track.**
+> Discover what you actually play before and after each track.
 
-DJPatterns is a small, fast helper for DJs who use **VirtualDJ**. It reads your VirtualDJ folder (`database.xml` plus the play history in `History/*.m3u`) and shows, for every track:
+DJPatterns is a lightweight, fast tool for DJs who use **VirtualDJ**.
+It analyzes your VirtualDJ library (`database.xml`) and play history
+(`History/*.m3u`) to reveal your personal mixing patterns.
 
-- how often it was played,
-- which tracks were played **after** it and **before** it,
-- and how those chains continue, as an expandable tree.
+## ✨ Features
 
-It is a **single HTML file**: no installation, no server, no internet connection. Everything runs locally in your browser and nothing is uploaded.
+- **Play Count** – See how often you’ve played each track.
+- **Track Transitions** – Discover which tracks you’ve played before and after each track.
+- **Interactive Tree** – Explore how your track sequences unfold through an expandable tree.
+
+## 🚀 Getting Started
+
+DJPatterns comes as a **single HTML file**.
+
+- No installation required.
+- No server required.
+- No internet connection required.
 
 ![Overview](docs/screenshots/01-overview.png)
 
